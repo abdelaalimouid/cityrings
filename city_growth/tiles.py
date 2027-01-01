@@ -79,14 +79,20 @@ def tiles_for(west, south, east, north):
             yield f"{wrapped}_{y}", (x - wrapped) // 360
 
 
+def sample_points(lat, lon, radius_km, size):
+    """An even grid over a square on the ground: latitude of each row, steps from -1 (left) to 1
+    (right), and for each row how many degrees of longitude one step is."""
+    step = (np.arange(size) + 0.5) / size * 2 - 1
+    lats = lat - step * radius_km / km_per_degree(lat)[0]
+    return lats, step, radius_km / km_per_degree(lats)[1]
+
+
 def read_circle(lat, lon, radius_km, size, say=print):
     """Sample a circle on an even grid of size x size points.
 
     Returns the year at each point (0 = not built, 1985 = by 1985) and a mask of the circle.
     """
-    step = (np.arange(size) + 0.5) / size * 2 - 1  # -1 at the left edge, 1 at the right
-    lats = lat - step * radius_km / km_per_degree(lat)[0]
-    half_width = radius_km / km_per_degree(lats)[1]  # degrees, for each row
+    lats, step, half_width = sample_points(lat, lon, radius_km, size)
     west, east = lon - half_width.max(), lon + half_width.max()
 
     col0, row0 = math.floor(west / PIXEL), math.floor(-lats[0] / PIXEL)
