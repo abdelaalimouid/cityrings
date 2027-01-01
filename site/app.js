@@ -194,6 +194,7 @@ function move(x, y, radius, draw = true) {
   radius = Math.min(city.radius, Math.max(Math.min(CLOSEST, city.radius), radius));
   const room = Math.max(0, REACH * city.radius - 1.06 * radius), keep = v => Math.min(room, Math.max(-room, v));
   view = { x: keep(x), y: keep(y), radius };
+  $("zoom").value = 100 * Math.log(city.radius / radius) / Math.log(city.radius / CLOSEST);
   if (!draw) return;
   stop();
   history.replaceState(null, "", address());
@@ -241,6 +242,7 @@ canvas.addEventListener("keydown", event => {
   event.preventDefault();
   move(view.x + step[0] * view.radius / 4, view.y + step[1] * view.radius / 4, view.radius);
 });
+$("zoom").addEventListener("change", () => move(view.x, view.y, city.radius * (CLOSEST / city.radius) ** ($("zoom").value / 100)));
 $("reset").addEventListener("click", () => move(0, 0, city.radius));
 
 // One place on the map
