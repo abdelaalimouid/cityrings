@@ -1,7 +1,8 @@
 """Build the website: python tools/build_site.py <folder made by build_site_data.py> <output folder>
 
 Every city gets a page of its own with its name, figures and preview picture already in the HTML,
-so search engines and link previews can read it without running the script.
+so search engines and link previews can read it without running the script. Previews that exist are
+kept: delete the folder "previews" after a change to their design.
 """
 import collections, html, json, pathlib, shutil, string, sys, types
 from concurrent.futures import ProcessPoolExecutor
@@ -102,7 +103,7 @@ def main(data, out):
             if data.resolve() != (out / "maps").resolve():
                 shutil.copy(source, out / "maps")
                 shutil.copy(source.with_suffix(".json"), out / "maps")
-            if not target.exists() or target.stat().st_mtime < source.stat().st_mtime:
+            if not target.exists():
                 jobs.append(pool.submit(preview, city, source, target))
         for job in jobs:
             job.result()
