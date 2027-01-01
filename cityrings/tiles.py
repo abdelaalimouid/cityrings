@@ -34,7 +34,7 @@ def cache_dir():
     default = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "cityrings"
     return pathlib.Path(os.environ.get("CITYRINGS_CACHE") or default)
 
-AGENT = "map-poster-cli/1.0"  # OpenFreeMap asks every tool to name itself
+AGENT = "cityrings (+https://github.com/abdelaalimouid/cityrings)"  # OpenFreeMap asks every tool to name itself
 
 
 def fetch(url, say=print):
