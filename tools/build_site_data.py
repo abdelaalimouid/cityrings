@@ -23,7 +23,8 @@ from cityrings.poster import Scene
 
 WORKERS = 2  # each needs up to 1 GB of memory
 SIZE, REACH, WIDEST, APART = 1200, 1.95, 12, 20  # REACH as in site/app.js; APART: km between two centres
-CENTRES = {"Dubai": (25.17, 55.24), "Casablanca": (33.55, -7.58), "Singapore": (1.33, 103.82)}  # better views
+CENTRES = {"Dubai": (25.17, 55.24), "Casablanca": (33.55, -7.58), "Singapore": (1.33, 103.82),  # better views
+           "6th of October City": (29.95, 30.93), "Buenaventura": (3.88, -77.02)}  # the list of names has them far off
 WANTED = """Casablanca;Rabat;Marrakech;Fes;Tangier;Agadir;Meknes;Oujda;Tetouan, Morocco;Kenitra;Nador;Chengdu;Dubai;Hanoi;
 Las Vegas;Bengaluru;Shenzhen;Austin;Phoenix;Atlanta;Houston;Dallas;Denver;Seattle;San Francisco;Los Angeles;San Diego;
 San Jose, California;Portland, Oregon;Chicago;Boston;New York;Miami;Orlando;Charlotte;Nashville;Raleigh;Salt Lake City;
