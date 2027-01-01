@@ -208,10 +208,11 @@ def _write(picture, sheet, items):
             pen.text((x * unit, y * unit), words, colour, font(max(1, round(points * unit)), weight), anchor=anchor)
 
 
-def draw(scene, title, subtitle, growth, radius_km, style, mark=None, animated=False):
+def draw(scene, title, subtitle, growth, radius_km, style, mark=None, animated=False, land=43):
     """The poster as a picture, or as a list of pictures, one for each year.
 
-    mark is a place on the map, in units. Streets are drawn at twice the size and reduced.
+    mark is a place on the map, in units. land is how strongly built-up land is tinted, 0 to 255.
+    Streets are drawn at twice the size and reduced.
     """
     sheet, size = scene.sheet, scene.sheet.size
     unit, big = sheet.unit * 2, tuple(side * 2 for side in size)
@@ -241,7 +242,7 @@ def draw(scene, title, subtitle, growth, radius_km, style, mark=None, animated=F
         cells, ground = len(scene.ground), Image.fromarray(scene.ground)
         left, right = ((edge - x + half) / (2 * half) * cells for edge in (0, big[0]))
         strength = np.zeros(32, "uint8")
-        strength[list(codes)] = 43
+        strength[list(codes)] = land
         paint = np.array(table, "uint8")
         for top in range(0, big[1], 256):  # in strips, because whole copies of a large picture fill the memory
             bottom = min(top + 256, big[1])
