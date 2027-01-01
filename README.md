@@ -79,13 +79,13 @@ save. It works on a phone too.
 **On your computer**, with [uv](https://docs.astral.sh/uv/getting-started/installation/):
 
 ```
-uvx --from git+https://github.com/abdelaalimouid/cityrings cityrings "Rabat"
+uvx cityrings "Rabat"
 ```
 
 To keep the command, with Python 3.10 or newer:
 
 ```
-pip install git+https://github.com/abdelaalimouid/cityrings
+pip install cityrings
 cityrings "Rabat"
 ```
 
