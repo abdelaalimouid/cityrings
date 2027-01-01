@@ -63,9 +63,11 @@ function note(shares) {
 
 function compose() { // keeps the same object, because the painter reads the words from it
   const shares = measure();
-  Object.assign(poster, { title: city.name, line: where(), note: note(shares), shares,
+  Object.assign(poster, { title: $("title").value.trim() || city.name, line: $("line").value.trim() || where(), note: note(shares), shares,
     old: from(), years, reach: REACH * city.radius, view, mark });
   $("note").textContent = poster.note;
+  $("title").placeholder = city.name;
+  $("line").placeholder = where().replace(/ +/g, " ");
   canvas.setAttribute("aria-label", `Street map of ${city.name}, coloured by the year each area was first built up. ${poster.note}`);
 }
 
@@ -176,6 +178,7 @@ async function open(next, { keepAddress, at } = {}) {
   }
   if (turn !== loading) return; // another city was chosen meanwhile
   [city, years, scene, mark, shown] = [full, grid, null, null, LAST];
+  $("title").value = $("line").value = "";
   $("spot").textContent = hint;
   lookAt(at || [city.lat, city.lon, city.radius], false);
   describe();
@@ -495,6 +498,7 @@ $("since").addEventListener("change", () => {
   if (!calm) play();
 });
 $("size").addEventListener("change", () => { stop(); refresh(); addStreets(); });
+for (const id of ["title", "line"]) $(id).addEventListener("input", () => { compose(); show(shown); });
 slider.addEventListener("input", () => { stop(); show(Number(slider.value)); });
 $("play").addEventListener("click", () => (timer ? stop() : play()));
 addEventListener("resize", fitName);
