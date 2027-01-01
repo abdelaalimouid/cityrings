@@ -96,7 +96,7 @@ def main(data, out):
 
     (out / "maps").mkdir(parents=True, exist_ok=True)
     (out / "previews").mkdir(exist_ok=True)
-    for name in ("app.js", "poster.js", "streets.js", "style.css", "icon.svg"):
+    for name in ("app.js", "poster.js", "streets.js", "style.css", "icon.svg", "google606af38d34ab6d4d.html"):
         shutil.copy(ROOT / "site" / name, out)
     shutil.copy(FONT, out)
     shutil.copy(FONT.with_name("Figtree-OFL.txt"), out)
