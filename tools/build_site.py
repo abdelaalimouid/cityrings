@@ -3,20 +3,23 @@
 Every city gets a page of its own with its name, figures and preview picture already in the HTML,
 so search engines and link previews can read it without running the script.
 """
-import collections, html, json, pathlib, shutil, string, sys
+import collections, html, json, pathlib, shutil, string, sys, types
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from cityrings import places
-from cityrings.poster import FONT, SIZES, STYLES, colours, font
+from cityrings.poster import FONT, SIZES, STYLES, Scene, Sheet, colours, draw, font
+from cityrings.streets import read_streets
 
 SITE = "https://abdelaalimouid.github.io/cityrings/"
 REPOSITORY = "https://github.com/abdelaalimouid/cityrings"
 HOME = "chengdu"
+FEATURED = {"chengdu", "dubai", "casablanca", "las-vegas", "istanbul", "singapore", "paris", "new-york", "london", "bengaluru", "shanghai", "marrakech"}
+REACH = 1.95  # of the maps, in radii: as in build_site_data.py
 
 
 def add_other_names(cities):
@@ -31,26 +34,39 @@ def add_other_names(cities):
         city["also"] = sorted({places.normalise(n): n for n in names if n}.values())
 
 
+class Card(Sheet):
+    """A poster in the shape of a link preview, with fewer and larger words."""
+
+    def words_and_boxes(self, style, growth, title, subtitle, radius_km, until=2015):
+        left, span, table, start = 190, 2100, colours(style, growth.old_until), 190 + 250
+        size = min(440, span / font(100, 800).getlength(title) * 100)
+        yield "text", left - 10, 1180, title, size, 800, style["ink"], "ls"
+        yield "text", left, 1350, subtitle, 118, 500, style["quiet"], "ls"
+        yield "box", left, 1690, left + 230, 1760, style["old"]
+        for i in range(30):
+            share = growth.shares[i + 1] / max(growth.shares[growth.old_until - 1984:].max(), 1e-9) if i + 1986 > growth.old_until else 0
+            yield "box", start + i * 62, 1690 - 190 * share, start + (i + 1) * 62, 1760, "#%02x%02x%02x" % tuple(table[i + 2])
+        for i, line in enumerate(self.credits):
+            yield "text", left, 2230 - 78 * i, line, 60, 450, style["quiet"], "ls"
+
+
 def preview(city, source, target):
-    """The 1200 x 630 picture shown when somebody shares a link."""
-    style = STYLES["night"]
-    values = np.asarray(Image.open(source)).astype(int) // 4
-    table = colours(style)
-    years = np.where(values % 32 > 0, values % 32 + 1984, values // 32)
-    sheet = Image.new("RGB", (1200, 630), style["page"])
-    mask = Image.new("L", (2280, 2280))
-    ImageDraw.Draw(mask).ellipse((0, 0, 2279, 2279), fill=255)
-    sheet.paste(Image.fromarray(table[years]).resize((570, 570), Image.LANCZOS), (30, 30), mask.resize((570, 570), Image.LANCZOS))
-    pen, size = ImageDraw.Draw(sheet), 92
-    while pen.textlength(city["name"], font(size, 700)) > 520 and size > 30:
-        size -= 2
-    pen.text((640, 290), city["name"], style["ink"], font(size, 700), anchor="ls")
-    pen.text((642, 340), "1985 to 2015, year by year", style["quiet"], font(32, 450), anchor="ls")
-    pen.rectangle((642, 380, 712, 398), fill=style["old"])
-    for i in range(30):
-        pen.rectangle((718 + i * 14.4, 380, 718 + (i + 1) * 14.4, 398), fill=tuple(table[1986 + i].tolist()))
-    pen.text((642, 590), "Data: WSF Evolution, DLR, CC BY 4.0", style["quiet"], font(20, 450), anchor="ls")
-    sheet.save(target, quality=82, optimize=True, progressive=True)
+    """The 1200 x 630 picture shown when somebody shares a link.
+
+    Only a few cities get their streets here: fetching them for every city would be a bulk download,
+    which OpenFreeMap does not allow. The others show the built-up land by year.
+    """
+    style, sheet = STYLES["ember"], Card((1200, 630))
+    growth = types.SimpleNamespace(old_until=city["old"], shares=np.array(city["shares"]))
+    codes = np.asarray(Image.open(source).convert("L")) // 8  # one layer: the file has three
+    edge = round(len(codes) * (max(sheet.reach()) / REACH - 1) / 2)
+    years = np.pad(np.where(codes > 0, codes.astype("uint16") + 1984, 0), edge)
+    reach = [min(part, 1.65) * city["radius"] for part in sheet.reach()]  # the words hide what is further left
+    streets = read_streets(city["lat"], city["lon"], *reach) if city["slug"] in FEATURED else []
+    sheet.credits = ["Years: WSF Evolution, DLR, CC BY 4.0"] + ["© OpenMapTiles © OpenStreetMap contributors"] * bool(streets)
+    scene = Scene(sheet, city["radius"], streets, years)
+    draw(scene, city["name"], "1985 to 2015, year by year", growth, city["radius"], style, land=43 if streets else 215).save(
+        target, quality=84, optimize=True, progressive=True)
 
 
 def side(value, plus, minus):
@@ -80,13 +96,14 @@ def main(data, out):
     with ProcessPoolExecutor(6) as pool:
         jobs = []
         for city in cities:
-            shutil.copy(data / f"{city['slug']}.png", out / "maps")
-            jobs.append(pool.submit(preview, city, data / f"{city['slug']}.png", out / "previews" / f"{city['slug']}.jpg"))
+            source, target = data / f"{city['slug']}.webp", out / "previews" / f"{city['slug']}.jpg"
+            shutil.copy(source, out / "maps")
+            jobs.append(pool.submit(preview, city, source, target))
         for job in jobs:
             job.result()
 
     template = string.Template((ROOT / "site" / "index.html").read_text(encoding="utf8"))
-    style = STYLES["night"]
+    style = STYLES["ember"]
     shared = dict(
         vars="; ".join(f"--{k}:{style[k]}" for k in ("page", "disc", "water", "old", "ink", "quiet")) + f"; --mark:{style['ramp'][2]}; --scheme:dark",
         styles=json.dumps(STYLES), sizes=json.dumps(SIZES), repository=REPOSITORY, count=len(cities))
