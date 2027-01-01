@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-root="$root" style="$vars">
+<html lang="en" data-root="$root">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,55 +24,60 @@
 </head>
 <body>
 <header>
-  <h1 id="heading">$heading</h1>
-  <a href="$repository">Source code on GitHub</a>
+  <a class="brand" href="$root"><img src="${root}icon.svg" width="36" height="36" alt=""> Cityrings</a>
+  <nav><a href="#ranking">Cities</a> <a href="#anywhere">Any place</a> <a href="$repository">GitHub</a></nav>
 </header>
 <main>
   <section class="poster" aria-labelledby="heading">
-    <div>
-      <figure>
-        <canvas id="map" width="960" height="960" role="img" aria-label="$alt"></canvas>
-        <output id="year" for="until">2015</output>
-        <span id="pin" hidden></span>
-      </figure>
-      <p class="spot"><span id="spot" role="status">Tap the map to see when a place was first built up.</span> <button id="here" type="button">Where I am</button></p>
+    <div class="stage">
+      <canvas id="sheet" width="900" height="1200" tabindex="0" role="img" aria-label="$alt"></canvas>
+      <div class="move">
+        <button id="reset" type="button">Whole city</button>
+      </div>
+      <p class="spot"><span id="spot" role="status">Drag to move the map. Tap it to see when a place was first built up.</span> <button id="here" type="button">Where I am</button></p>
     </div>
     <div class="facts">
+      <h1 id="heading">$heading</h1>
       <div class="search">
         <label for="city">Type a city</label>
         <input id="city" value="$name" type="text" role="combobox" aria-expanded="false" aria-controls="matches"
                aria-autocomplete="list" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search">
         <ul id="matches" role="listbox" aria-label="Cities" hidden></ul>
       </div>
-      <p id="where">$where</p>
-      <div class="legend">
-        <div class="old"></div>
-        <div class="ramp" id="ramp"></div>
-        <input id="until" type="range" min="1985" max="2015" value="2015" aria-label="Show the city up to this year">
-        <span class="first" id="old">by $old</span><span class="start" id="start" style="--at:0">1986</span><span style="--at:.317">1995</span><span style="--at:.65">2005</span><span class="last">2015</span>
-      </div>
-      <p class="since"><label for="since">Show what is newer than</label> <select id="since"></select></p>
       <p id="note" aria-live="polite">$note</p>
-      <div class="actions">
+      <p class="since"><label for="since">Show what is newer than</label> <select id="since"></select></p>
+      <div class="time">
         <button id="play" type="button">Play</button>
-        <select id="size" aria-label="Size to save">
-          <option value="poster">Poster, 3:4</option>
-          <option value="a3">A3 or A4 print</option>
-          <option value="phone">Phone wallpaper</option>
-          <option value="desktop">Desktop wallpaper</option>
-        </select>
-        <button id="poster" type="button">Save picture</button>
-        <button id="video" type="button">Save video</button>
-        <button id="share" type="button">Share</button>
+        <input id="until" type="range" min="1985" max="2015" value="2015" aria-label="Show the city up to this year">
+        <output id="year" for="until">2015</output>
       </div>
-      <fieldset id="looks"><legend>Colours</legend></fieldset>
+      <fieldset id="looks"><legend>Style</legend></fieldset>
       <fieldset id="own" hidden>
         <legend>Your own colours</legend>
         <label><input type="color" value="#101820"> Background</label>
         <label><input type="color" value="#3b5fb5"> Oldest</label>
         <label><input type="color" value="#e9f99a"> Newest</label>
       </fieldset>
-      <p id="status" role="status"></p>
+      <div class="fields">
+        <label>Size
+          <select id="size">
+            <option value="poster">Poster, 3:4</option>
+            <option value="a3">A3 or A4 print</option>
+            <option value="square">Square</option>
+            <option value="phone">Phone wallpaper</option>
+            <option value="desktop">Desktop wallpaper</option>
+          </select></label>
+        <label>File
+          <select id="format">
+            <option value="png">Picture (PNG)</option>
+            <option value="video">Video of the growth</option>
+          </select></label>
+      </div>
+      <div class="actions">
+        <button id="save" type="button">Save</button>
+        <button id="share" type="button">Share link</button>
+        <p id="status" role="status"></p>
+      </div>
     </div>
   </section>
 
@@ -88,20 +93,21 @@ $ranking
   <section class="about">
     <div>
       <h2>What the colours show</h2>
-      <p>Each colour is the year in which satellites first saw a place as built up. Each dot is about 30 metres wide.</p>
+      <p>Every line is a street of today. Its colour is the year in which satellites first saw the land around it as built up.</p>
       <p>Land that was cleared and built again keeps its first colour, so a renewed city centre still looks old. Everything built by 1985 shares one colour, because the satellite record starts there. It ends in 2015.</p>
       <p>Early images are missing for some regions. Where that happens, the note next to the map says so and the first colour covers more years.</p>
     </div>
     <div id="anywhere">
       <h2>Make a poster of any place</h2>
-      <p>This site holds $count cities. The free command-line tool knows 70,000 cities, takes any coordinates, and saves sharper pictures. It also makes layered SVG files for cutting or screen printing, PDFs, GIFs, and tables of the yearly figures.</p>
+      <p>This site holds $count cities. The free command-line tool works for any place on Earth, down to villages:</p>
       <pre><code>uvx --from git+$repository cityrings "$example"</code></pre>
-      <p>You need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> to run it. <a href="$repository#readme">Read how it works</a>.</p>
+      <p>You need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> to run it. <a href="$repository#readme">Read what else it does</a>.</p>
+      <p>Is your town missing here? <a href="$repository/issues/new?template=city.yml">Ask for it on GitHub</a>, and it is added automatically once the request is accepted.</p>
     </div>
   </section>
 </main>
 <footer>
-  <p>Growth: <a href="https://geoservice.dlr.de/web/maps/eoc:wsfevolution">World Settlement Footprint Evolution</a>, DLR, CC BY 4.0. Water: <a href="https://global-surface-water.appspot.com/">Global Surface Water</a>, EC JRC/Google. City names: <a href="https://www.geonames.org/">GeoNames</a>, CC BY 4.0. Posters you save here are yours to use, as long as the credit line stays on them.</p>
+  <p>Years: <a href="https://geoservice.dlr.de/web/maps/eoc:wsfevolution">World Settlement Footprint Evolution</a>, DLR, CC BY 4.0. Streets and water: <a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a>, data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. City names: <a href="https://www.geonames.org/">GeoNames</a>, CC BY 4.0. Posters you save here are yours to use, as long as the credit line stays on them.</p>
 </footer>
 </body>
 </html>

@@ -1,136 +1,271 @@
-// Draws a city from one small grey image, in which each pixel holds 4 * (years after 1984 + 32 if water).
-const $ = id => document.getElementById(id);
-const page = document.documentElement;
-const root = new URL(page.dataset.root, location.href).href;
-const STYLES = JSON.parse($("styles").textContent);
-const LAST = 2015, SIZE = 960;
-const plain = text => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-const canvas = $("map"), input = $("city"), list = $("matches"), slider = $("until");
+// The page: choosing a city, moving the map, playing the years and saving files. poster.js does the drawing.
+import { kmPerDegree } from "./streets.js";
+import { FACE, buildScene, dark, layout, makePainter, ownStyle } from "./poster.js";
 
+const $ = id => document.getElementById(id);
+const root = new URL(document.documentElement.dataset.root, location.href).href;
+const STYLES = JSON.parse($("styles").textContent), SIZES = JSON.parse($("sizes").textContent);
 const first = JSON.parse($("first").textContent);
-const SIZES = JSON.parse($("sizes").textContent);
+const LAST = 2015, GRID = 1200, REACH = 1.95, CLOSEST = 2; // the grid of years: cells, and its reach in radii of the city; km
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const plain = text => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const canvas = $("sheet"), input = $("city"), list = $("matches"), slider = $("until"), looks = $("looks");
 const opening = [$("heading").textContent, document.title], hint = $("spot").textContent;
-let city = first;
-let cities = [city], pixels = null, shown = LAST, timer = 0, loading = 0;
-let look = "night", since = 1985, mark = null; // mark: a place on the disc, from -1 to 1 each way
+
+let city = first, cities = [first];
+let years = null, scene = null, painter = null, poster = {}; // what is drawn now
+let view = { x: 0, y: 0, radius: first.radius }, mark = null; // km east and south of the middle of the city
+let shown = LAST, timer = 0, loading = 0, look = "ember", since = 1985;
 const listed = fetch(root + "cities.json").then(r => r.json()).then(all => {
   for (const c of all) c.keys = [c.name, ...c.also].map(plain);
   cities = all;
 }, () => {});
 
-// Colours. These follow cityrings/poster.py.
-
-const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-const hex = c => "#" + c.map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
+const say = text => ($("status").textContent = text);
 const from = () => Math.max(city.old, since); // everything up to this year counts as old
+const whole = () => view.radius === city.radius && !view.x && !view.y;
 
-function yearColours(style) { // one for each year after from()
-  const stops = style.ramp.map(rgb), count = LAST - from();
-  return Array.from({ length: count }, (_, i) => {
-    const at = i / (count - 1) * (stops.length - 1), k = Math.min(Math.floor(at), stops.length - 2);
-    return stops[k].map((c, j) => Math.floor(c + (stops[k + 1][j] - c) * (at - k)));
-  });
+// What the poster says
+
+const side = (value, plus, minus) => `${Math.abs(value).toFixed(2)}° ${value < 0 ? minus : plus}`;
+
+function position() { // latitude and longitude of the middle of the map
+  const [down, across] = kmPerDegree(city.lat);
+  return [city.lat - view.y / down, city.lon + view.x / across];
 }
 
-function ownStyle(page, ...ramp) {
-  const base = rgb(page), mix = (other, part) => hex(base.map((c, i) => c + (rgb(other)[i] - c) * part));
-  const ink = base[0] * .299 + base[1] * .587 + base[2] * .114 < 128 ? "#f5f5f5" : "#161616";
-  return { page, disc: mix(ink, .07), water: mix("#2b7fb0", .3), old: mix(ink, .35), ink, quiet: mix(ink, .65), ramp };
+function where() {
+  const [lat, lon] = position();
+  return `${city.country === city.name ? "" : city.country + "   "}${side(lat, "N", "S")}   ${side(lon, "E", "W")}`;
 }
+
+function measure() { // the share of each year in the built-up land on the map
+  if (whole() || !years) return city.shares;
+  const counts = new Array(31).fill(0), reach = REACH * city.radius, cell = 2 * reach / GRID;
+  for (let row = 0; row < GRID; row++) {
+    const y = (row + .5) * cell - reach - view.y, half = Math.sqrt(view.radius ** 2 - y ** 2);
+    if (!(half > 0)) continue;
+    const start = Math.ceil((view.x - half + reach) / cell - .5), end = Math.floor((view.x + half + reach) / cell - .5);
+    for (let i = Math.max(0, start); i <= Math.min(GRID - 1, end); i++) if (years[row * GRID + i]) counts[years[row * GRID + i] - 1]++;
+  }
+  const all = counts.reduce((a, b) => a + b, 0);
+  return counts.map(c => c / (all || 1));
+}
+
+function note(shares) {
+  const year = from(), all = shares.reduce((a, b) => a + b, 0);
+  if (city.fault > year || (whole() && year === city.old)) return city.note;
+  if (!all) return "Nothing was built up here by 2015.";
+  const after = shares.slice(year - 1984).reduce((a, b) => a + b, 0), area = `of the built-up area within ${Number(view.radius.toFixed(1))} km`;
+  const share = `${after < .2 ? "Only " : ""}${after > 0 && after < .01 ? "1% or less" : Math.round(100 * after) + "%"}`;
+  return year === city.old ? `${share} ${area} appeared after ${year}.${city.old > 1985 ? " Earlier dates are missing." : ""}` : `${share} ${area} is newer than ${year}.`;
+}
+
+function compose() { // keeps the same object, because the painter reads the words from it
+  const shares = measure();
+  Object.assign(poster, { title: city.name, line: where(), note: note(shares), shares,
+    old: from(), years, reach: REACH * city.radius, view, mark });
+  $("note").textContent = poster.note;
+  canvas.setAttribute("aria-label", `Street map of ${city.name}, coloured by the year each area was first built up. ${poster.note}`);
+}
+
+function describe() {
+  const other = city.slug !== first.slug;
+  input.value = city.name;
+  fitName();
+  $("heading").textContent = other ? `How ${city.name} grew from 1985 to 2015` : opening[0];
+  document.title = other ? `How ${city.name} grew, 1985 to 2015: street map coloured by year` : opening[1];
+  $("since").replaceChildren(...Array.from({ length: 2011 - city.old }, (_, i) => new Option(city.old + i, city.old + i)));
+  $("since").value = Math.min(2010, from());
+}
+
+function fitName() {
+  input.style.fontSize = "";
+  let size = parseFloat(getComputedStyle(input).fontSize);
+  while (input.scrollWidth > input.clientWidth && size > 24) input.style.fontSize = (size -= 2) + "px";
+}
+
+// Styles
 
 const pickers = [...$("own").querySelectorAll("input")];
 
 function setLook(name) {
   STYLES.own = ownStyle(...pickers.map(p => p.value));
-  look = Object.hasOwn(STYLES, name) ? name : "night";
-  const style = STYLES[look], [r, g, b] = rgb(style.page);
-  for (const part of ["page", "disc", "water", "old", "ink", "quiet"]) page.style.setProperty("--" + part, style[part]);
-  page.style.setProperty("--mark", style.ramp[Math.floor(style.ramp.length / 2)]);
-  page.style.setProperty("--scheme", r + g + b < 384 ? "dark" : "light");
-  for (const option of $("looks").querySelectorAll("input")) option.checked = option.value === look;
+  look = Object.hasOwn(STYLES, name) ? name : "ember";
+  slider.style.setProperty("--ramp", [STYLES[look].old, ...STYLES[look].ramp].join(","));
+  for (const option of looks.querySelectorAll("input")) option.checked = option.value === look;
   $("own").hidden = look !== "own";
-  show(shown);
+  refresh();
+}
+
+function drawSamples(turn) { // this city in every style, one at a time so that the page stays quick
+  const wait = [...looks.querySelectorAll("canvas")];
+  const next = () => {
+    const sample = wait.shift();
+    if (!sample || turn !== loading) return;
+    makePainter(sample, scene, poster, STYLES[sample.dataset.look], true)(LAST);
+    setTimeout(next, 30);
+  };
+  setTimeout(next, 200);
+}
+
+function drawOwnSample() {
+  if (scene) makePainter(looks.querySelector("canvas[data-look=own]"), scene, poster, STYLES.own, true)(LAST);
 }
 
 // The map
 
-async function readMap(slug) {
-  const answer = await fetch(`${root}maps/${slug}.png`);
-  if (!answer.ok) throw new Error("no map");
-  const image = await createImageBitmap(await answer.blob(), { colorSpaceConversion: "none" });
-  const scratch = new OffscreenCanvas(SIZE, SIZE).getContext("2d", { willReadFrequently: true });
-  scratch.drawImage(image, 0, 0);
-  const data = scratch.getImageData(0, 0, SIZE, SIZE).data, values = new Uint8Array(SIZE * SIZE);
-  for (let i = 0; i < values.length; i++) values[i] = Math.round(data[4 * i] / 4);
-  return values;
-}
+const size = shortest => { // of the chosen shape, in pixels; video needs even sides
+  const chosen = SIZES[$("size").value], scale = shortest ? shortest / Math.min(...chosen) : 1;
+  return chosen.map(v => shortest ? 2 * Math.round(v * scale / 2) : v);
+};
 
-function paintMap(target, year) {
-  const style = STYLES[look], ramp = yearColours(style), old = from();
-  const pack = ([r, g, b]) => (255 << 24 | b << 16 | g << 8 | r) >>> 0;
-  const table = Uint32Array.from({ length: 64 }, (_, value) => {
-    const built = value % 32 && value % 32 + 1984;
-    if (!built || built > year) return pack(rgb(value >= 32 ? style.water : style.disc));
-    return pack(built > old ? ramp[built - old - 1] : rgb(style.old));
-  });
-  const image = new ImageData(SIZE, SIZE), out = new Uint32Array(image.data.buffer);
-  for (let i = 0; i < out.length; i++) out[i] = table[pixels[i]];
-  target.putImageData(image, 0, 0);
-}
-
-function skyline(year) { // colour and height of each year's bar
-  const style = STYLES[look], ramp = yearColours(style), old = from();
-  const tallest = Math.max(...city.shares.slice(old - 1984), 1e-9);
-  return Array.from({ length: 30 }, (_, i) => i + 1986 > old && i + 1986 <= year
-    ? [hex(ramp[i + 1985 - old]), city.shares[i + 1] / tallest] : [style.disc, 0]);
+function refresh() { // after a new style, size, year limit, view or city
+  if (!years) return;
+  compose();
+  [canvas.width, canvas.height] = size(Math.min(1400, 560 * Math.max(1, devicePixelRatio)));
+  painter = makePainter(canvas, scene, poster, STYLES[look]);
+  canvas.classList.toggle("close", !whole());
+  show(shown);
 }
 
 function show(year) {
   shown = Math.min(LAST, Math.max(from(), year));
-  slider.value = shown;
-  slider.setAttribute("aria-valuetext", shown === from() ? `by ${shown}` : String(shown));
-  $("year").textContent = shown;
-  skyline(shown).forEach(([colour, height], i) => {
-    bars[i].style.setProperty("--year", colour);
-    bars[i].style.setProperty("--tall", height);
-  });
-  if (pixels) paintMap(canvas.getContext("2d"), shown);
+  slider.min = from();
+  slider.value = $("year").textContent = shown;
+  painter?.(shown);
 }
+
+async function readYears(slug) {
+  const answer = await fetch(`${root}maps/${slug}.webp`);
+  if (!answer.ok) throw new Error("no map");
+  const pen = Object.assign(document.createElement("canvas"), { width: GRID, height: GRID }).getContext("2d", { willReadFrequently: true });
+  pen.drawImage(await createImageBitmap(await answer.blob(), { colorSpaceConversion: "none" }), 0, 0);
+  const data = pen.getImageData(0, 0, GRID, GRID).data;
+  return Uint8Array.from({ length: GRID * GRID }, (_, i) => Math.round(data[4 * i] / 8));
+}
+
+async function addStreets() { // the map of years is on screen already, so a failure here leaves something to look at
+  const turn = ++loading, current = () => turn === loading;
+  compose();
+  try {
+    const made = await buildScene(poster, city, size(), part => current() && say(`Loading streets, ${Math.round(100 * part)}%`), current);
+    if (!made || !current()) return false;
+    scene = made;
+    say("");
+    refresh();
+    drawSamples(turn);
+    return true;
+  } catch {
+    if (current()) say("The streets did not load. Check your connection and choose the city again.");
+    return false;
+  }
+}
+
+async function open(next, { keepAddress, at } = {}) {
+  const turn = ++loading;
+  stop();
+  close();
+  let grid, full;
+  try {
+    [grid, full] = await Promise.all([readYears(next.slug), next.shares ? next : fetch(`${root}maps/${next.slug}.json`).then(r => r.json())]);
+  } catch {
+    if (turn === loading) say(`The map of ${next.name} did not load. Check your connection and choose it again.`);
+    input.value = city.name;
+    return;
+  }
+  if (turn !== loading) return; // another city was chosen meanwhile
+  [city, years, scene, mark, shown] = [full, grid, null, null, LAST];
+  $("spot").textContent = hint;
+  lookAt(at || [city.lat, city.lon, city.radius], false);
+  describe();
+  if (!keepAddress) history.pushState(null, "", address());
+  refresh();
+  if (await addStreets() && !calm && whole()) play();
+}
+
+// Moving the map. The data reaches about twice as far as the whole map shows.
+
+function move(x, y, radius, draw = true) {
+  radius = Math.min(city.radius, Math.max(Math.min(CLOSEST, city.radius), radius));
+  const room = Math.max(0, REACH * city.radius - 1.06 * radius), keep = v => Math.min(room, Math.max(-room, v));
+  view = { x: keep(x), y: keep(y), radius };
+  if (!draw) return;
+  stop();
+  history.replaceState(null, "", address());
+  scene = null;
+  addStreets();
+}
+
+function lookAt([lat, lon, radius], draw) {
+  const [down, across] = kmPerDegree(city.lat);
+  move((lon - city.lon) * across, (city.lat - lat) * down, radius, draw);
+}
+
+const kmPerPixel = () => { // of the page, not of the canvas
+  const sheet = layout([canvas.width, canvas.height]);
+  return sheet.width / canvas.getBoundingClientRect().width / 1200 * view.radius;
+};
+
+let drag = null;
+canvas.addEventListener("pointerdown", event => {
+  if (!years || event.button) return;
+  drag = { x: event.clientX, y: event.clientY, moved: false };
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener("pointermove", event => {
+  if (!drag) return;
+  const shift = [event.clientX - drag.x, event.clientY - drag.y], ratio = canvas.width / canvas.getBoundingClientRect().width;
+  if (!drag.moved && Math.hypot(...shift) < 6) return;
+  if (!drag.moved) stop();
+  drag.moved = true;
+  painter(shown, { shift: shift.map(v => v * ratio) });
+});
+canvas.addEventListener("pointercancel", () => { drag = null; show(shown); });
+canvas.addEventListener("pointerup", event => {
+  if (!drag) return;
+  const { moved, x, y } = drag, scale = kmPerPixel();
+  drag = null;
+  if (moved) return move(view.x - (event.clientX - x) * scale, view.y - (event.clientY - y) * scale, view.radius);
+  const box = canvas.getBoundingClientRect(), sheet = layout([canvas.width, canvas.height]), part = sheet.width / box.width, unit = 1200 / view.radius;
+  const at = [((event.clientX - box.left) * part - sheet.centre[0]) / unit + view.x, ((event.clientY - box.top) * part - sheet.centre[1]) / unit + view.y];
+  mark && Math.hypot(at[0] - mark[0], at[1] - mark[1]) * unit < 45 ? pin(null) : pin(at); // a second tap takes the ring away
+});
+canvas.addEventListener("keydown", event => {
+  const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+  if (!step || !years) return;
+  event.preventDefault();
+  move(view.x + step[0] * view.radius / 4, view.y + step[1] * view.radius / 4, view.radius);
+});
+$("reset").addEventListener("click", () => move(0, 0, city.radius));
 
 // One place on the map
 
-function pin(x, y, words = "") {
-  mark = Math.hypot(x, y) < 1 ? [x, y] : null;
-  $("pin").hidden = !mark;
-  if (!mark) return void ($("spot").textContent = hint);
-  $("pin").style.left = (x + 1) * 50 + "%";
-  $("pin").style.top = (y + 1) * 50 + "%";
-  const value = pixels[Math.floor((y + 1) / 2 * SIZE) * SIZE + Math.floor((x + 1) / 2 * SIZE)], built = value % 32;
-  $("spot").textContent = words + (built > 1 && built + 1984 > city.old ? `First built up in ${built + 1984}.`
-    : built ? `Built up by ${city.old}.` : value >= 32 ? "Water." : "Not built up by 2015.");
+function pin(at, lead = "") {
+  mark = at;
+  const cell = v => Math.floor((v / city.radius / REACH + 1) / 2 * GRID), code = at && years[cell(at[1]) * GRID + cell(at[0])];
+  $("spot").textContent = !at ? hint : lead + (code > city.old - 1984 ? `First built up around ${code + 1984}.` : code ? `Built up by ${city.old}.` : "Not built up by 2015.");
+  compose();
+  show(shown);
 }
 
-canvas.addEventListener("click", event => {
-  if (!pixels) return;
-  const box = canvas.getBoundingClientRect();
-  const [x, y] = [(event.clientX - box.left) / box.width * 2 - 1, (event.clientY - box.top) / box.height * 2 - 1];
-  const again = mark && Math.hypot(x - mark[0], y - mark[1]) * box.width / 2 < 14;
-  again ? pin(2, 2) : pin(x, y); // a second tap on the ring takes it away
-});
+async function goTo(lat, lon, lead) {
+  await listed;
+  const place = c => { const [down, across] = kmPerDegree(c.lat); return [(lon - c.lon) * across, (c.lat - lat) * down]; };
+  const near = cities.filter(c => Math.hypot(...place(c)) < 1.5 * c.radius).sort((a, b) => Math.hypot(...place(a)) - Math.hypot(...place(b)))[0];
+  if (!near) return false;
+  const at = place(near), inside = Math.hypot(...at) < near.radius;
+  if (near.slug !== city.slug) await open(near, { at: inside ? null : [lat, lon, near.radius] });
+  else if (Math.hypot(at[0] - view.x, at[1] - view.y) > view.radius) lookAt([lat, lon, view.radius]);
+  pin(at, lead);
+  return true;
+}
 
 $("here").addEventListener("click", () => {
   if (!navigator.geolocation) return void ($("spot").textContent = "This browser does not share your location.");
   $("spot").textContent = "Finding where you are. Your location stays in this browser.";
   navigator.geolocation.getCurrentPosition(async ({ coords }) => {
-    await listed;
-    const place = c => {
-      const north = 111.2, east = 111.32 * Math.cos(coords.latitude * Math.PI / 180);
-      return [(coords.longitude - c.lon) * east / c.radius, (c.lat - coords.latitude) * north / c.radius];
-    };
-    const near = cities.filter(c => Math.hypot(...place(c)) < 1).sort((a, b) => Math.hypot(...place(a)) - Math.hypot(...place(b)))[0];
-    if (!near) return void ($("spot").textContent = "You are outside every map on this site.");
-    if (near.slug !== city.slug) await open(near);
-    pin(...place(near), "Where you are: ");
+    if (!await goTo(coords.latitude, coords.longitude, "Where you are: ")) $("spot").textContent = "You are outside every map on this site.";
   }, () => ($("spot").textContent = "Your location is not available. Tap the map instead."), { enableHighAccuracy: true, timeout: 15000 });
 });
 
@@ -154,76 +289,26 @@ function play() {
   timer = setTimeout(step, shown === from() ? 700 : 0);
 }
 
-const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-// Changing city
-
-const side = (value, plus, minus) => `${Math.abs(value).toFixed(2)}° ${value < 0 ? minus : plus}`;
-const where = () => `${city.country === city.name ? "" : city.country + ", "}${side(city.lat, "N", "S")}, ${side(city.lon, "E", "W")}`;
-
-function note() {
-  const year = from();
-  if (year === city.old || city.fault > year) return city.note;
-  const after = city.shares.slice(year - 1984).reduce((a, b) => a + b, 0);
-  return `${after < .2 ? "Only " : ""}${Math.round(100 * after)}% of the built-up area in this circle is newer than ${year}.`;
-}
-
-function describe() {
-  const other = city.slug !== first.slug;
-  input.value = city.name;
-  fitName();
-  $("heading").textContent = other ? `How ${city.name} grew from 1985 to 2015` : opening[0];
-  document.title = other ? `How ${city.name} grew, 1985 to 2015: animated map and poster` : opening[1];
-  $("where").textContent = where();
-  $("note").textContent = note();
-  $("old").textContent = `by ${from()}`;
-  $("start").classList.toggle("gone", from() > 1985);
-  canvas.setAttribute("aria-label", `Map of ${city.name}, coloured by the year each part was first built up. ${note()}`);
-  $("since").replaceChildren(...Array.from({ length: 2011 - city.old }, (_, i) => new Option(city.old + i, city.old + i)));
-  $("since").value = Math.min(2010, from());
-}
-
-function fitName() {
-  input.style.fontSize = "";
-  let size = parseFloat(getComputedStyle(input).fontSize);
-  while (input.scrollWidth > input.clientWidth && size > 24) input.style.fontSize = (size -= 2) + "px";
-}
-
-async function open(next, keepAddress) {
-  const turn = ++loading;
-  stop();
-  close();
-  $("status").textContent = "";
-  let values;
-  try {
-    values = await readMap(next.slug);
-  } catch {
-    if (turn === loading) $("status").textContent = `The map of ${next.name} did not load. Check your connection and choose it again.`;
-    input.value = city.name;
-    return;
-  }
-  if (turn !== loading) return; // another city was chosen meanwhile
-  [city, pixels] = [next, values];
-  describe();
-  pin(2, 2);
-  if (!keepAddress) history.pushState(null, "", address());
-  show(calm ? LAST : from());
-  if (!calm) play();
-}
+// The address. The view goes behind the #, which browsers do not send to the server.
 
 function address() {
   const query = new URLSearchParams();
   if (since > 1985) query.set("since", since);
   if (look === "own") query.set("colours", pickers.map(p => p.value.slice(1)).join("-"));
-  else if (look !== "night") query.set("style", look);
-  return `${root}${city.slug}/${query.size ? "?" + query : ""}`;
+  else if (look !== "ember") query.set("style", look);
+  const [lat, lon] = position();
+  return `${root}${city.slug}/${query.size ? "?" + query : ""}${whole() ? "" : `#at=${lat.toFixed(4)},${lon.toFixed(4)},${view.radius.toFixed(2)}`}`;
 }
+
+const askedView = () => {
+  const numbers = location.hash.startsWith("#at=") ? location.hash.slice(4).split(",").map(Number) : [];
+  return numbers.length === 3 && numbers.every(Number.isFinite) ? numbers : null;
+};
 
 addEventListener("popstate", async () => {
   await listed;
-  const slug = location.href.slice(root.length).split(/[/?#]/)[0];
-  const next = cities.find(c => c.slug === slug) || first;
-  if (next.slug !== city.slug) open(next, true);
+  const slug = location.href.slice(root.length).split(/[/?#]/)[0], next = cities.find(c => c.slug === slug) || first;
+  if (next.slug !== city.slug) open(next, { keepAddress: true, at: askedView() });
 });
 
 // Searching
@@ -270,7 +355,7 @@ function suggest() {
     const item = document.createElement("li"), link = document.createElement("a");
     item.className = "none";
     link.href = "#anywhere";
-    link.textContent = "Make it with the command-line tool";
+    link.textContent = "See how to add it";
     link.addEventListener("pointerdown", event => event.preventDefault());
     link.addEventListener("click", () => { input.value = city.name; fitName(); close(); });
     item.append(`“${input.value.trim()}” is not on this site. `, link, ".");
@@ -298,102 +383,37 @@ input.addEventListener("keydown", event => {
   } else if (event.key === "Enter") choose(options[active]);
 });
 
-// Saving: the same layout as Sheet in cityrings/poster.py, in units of which 2400 fit in the shorter side
-
-const FACE = "Figtree, system-ui, sans-serif";
-
-function drawSheet(pen, [width, height], year, map, stamp) {
-  const unit = Math.min(width, height) / 2400, style = STYLES[look], old = from(), { ink, quiet } = style;
-  const wide = width > height, down = wide ? -1575 : (height / unit - 3200) / 2;
-  const left = wide ? 2440 : 160, span = wide ? width / unit - 2600 : 2080, top = wide ? 160 : 160 + down;
-  const text = (words, x, y, size, weight, colour, align = "left") => {
-    pen.font = `${weight} ${size}px ${FACE}`;
-    if (align === "left") pen.font = `${weight} ${Math.min(size, size * span / pen.measureText(words).width)}px ${FACE}`;
-    pen.fillStyle = colour;
-    pen.textAlign = align;
-    pen.fillText(words, x, y);
-  };
-  pen.setTransform(unit, 0, 0, unit, 0, 0);
-  pen.fillStyle = style.page;
-  pen.fillRect(0, 0, width / unit, height / unit);
-  pen.save();
-  pen.beginPath();
-  pen.arc(1200, top + 1040, 1040, 0, 7);
-  pen.clip();
-  pen.imageSmoothingQuality = "high";
-  pen.drawImage(map, 160, top, 2080, 2080);
-  pen.restore();
-  if (mark) for (const [line, colour] of [[20, style.page], [11, ink]]) {
-    pen.beginPath();
-    pen.arc(160 + (mark[0] + 1) * 1040, top + (mark[1] + 1) * 1040, 28, 0, 7);
-    pen.lineWidth = line;
-    pen.strokeStyle = colour;
-    pen.stroke();
-  }
-  if (stamp) text(year, 160, top + 95, 130, 700, ink);
-
-  pen.translate(0, down);
-  text(city.name, left - 4, 2555, 218, 700, ink);
-  text(where(), left, 2684, 55, 450, quiet);
-  const start = left + span * .154, cell = (left + span - start) / 30;
-  pen.fillStyle = style.old;
-  pen.fillRect(left, 2790, span * .144, 56);
-  skyline(year).forEach(([colour, tall], i) => {
-    pen.fillStyle = colour;
-    pen.fillRect(start + i * cell, 2790 - 84 * tall, cell + .5, 56 + 84 * tall);
-  });
-  text(`by ${old}`, left, 2913, 47, 450, ink);
-  for (const [label, x, align] of [[1986, start, "left"], [1995, start + 9.5 * cell, "center"], [2005, start + 19.5 * cell, "center"], [2015, left + span, "right"]])
-    if (label > old || label > 1986) text(label, x, 2913, 47, 450, label <= old ? quiet : ink, align);
-  text(note(), left, 3028, 55, 450, ink);
-  const credit = [`Circle ${2 * city.radius} km across. Data: World Settlement Footprint Evolution, DLR, CC BY 4.0.`];
-  if (city.water) credit.push("Water: EC JRC/Google.");
-  (wide ? credit : [credit.join(" ")]).forEach((line, i) => text(line, left, 3106 + 54 * i, 37, 450, quiet));
-}
+// Saving
 
 function save(blob, ending) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = [city.slug, look, $("size").value].join("-").replace("-poster", "") + "." + ending;
+  link.download = [plain(poster.title).replace(/[^\p{L}\p{N}]+/gu, "-") || city.slug, look, $("size").value].join("-").replace("-poster", "") + "." + ending;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-  $("status").textContent = `Saved ${link.download}`;
+  say(`Saved ${link.download}`);
 }
 
-function sheet(shortest) { // a canvas of the chosen shape, and one for the map
-  const size = SIZES[$("size").value], scale = shortest ? shortest / Math.min(...size) : 1;
-  const [width, height] = size.map(side => 2 * Math.round(side * scale / 2)); // video needs even sides
-  const paper = Object.assign(document.createElement("canvas"), { width, height });
-  return [paper, paper.getContext("2d"), Object.assign(document.createElement("canvas"), { width: SIZE, height: SIZE })];
+function paper(shortest) {
+  const sheet = size(shortest), phone = /iP(hone|ad|od)|Android/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+  const scale = Math.min(1, Math.sqrt((phone ? 16.7e6 : 40e6) / (sheet[0] * sheet[1]))); // what browsers and their memory allow
+  return Object.assign(document.createElement("canvas"), { width: Math.floor(sheet[0] * scale), height: Math.floor(sheet[1] * scale) });
 }
 
-$("poster").addEventListener("click", async () => {
-  if (!pixels) return;
-  await document.fonts.ready;
-  const [paper, pen, map] = sheet();
-  paintMap(map.getContext("2d"), LAST);
-  drawSheet(pen, [paper.width, paper.height], LAST, map);
-  paper.toBlob(blob => save(blob, "png"), "image/png");
-});
+async function savePicture(type, ending) {
+  const sheet = paper();
+  makePainter(sheet, scene, poster, STYLES[look])(LAST);
+  const blob = await new Promise(done => sheet.toBlob(done, type, .95));
+  if (!blob) return say("This browser cannot make so large a picture. Choose a smaller size.");
+  save(blob, ending);
+}
 
-$("video").addEventListener("click", async () => {
-  const kind = ["video/mp4;codecs=avc1.640033", "video/mp4", "video/webm;codecs=vp9", "video/webm"]
-    .find(type => window.MediaRecorder?.isTypeSupported(type));
-  if (!kind) return void ($("status").textContent = "This browser cannot record video. The command-line tool makes animated GIFs.");
-  if (!pixels) return;
-  await document.fonts.ready;
-  stop();
-  const controls = document.querySelectorAll("button, select, #looks input, #own input, #city, #until");
-  controls.forEach(c => (c.disabled = true));
-  canvas.style.pointerEvents = "none";
-  const [paper, pen, map] = sheet(1080), start = from();
-  let painted = 0;
-  const frame = year => {
-    if (year !== painted) paintMap(map.getContext("2d"), painted = year);
-    drawSheet(pen, [paper.width, paper.height], year, map, true);
-  };
-  frame(start);
-  const recorder = new MediaRecorder(paper.captureStream(30), { mimeType: kind, videoBitsPerSecond: 12e6 }), parts = [];
+async function saveVideo() {
+  const kind = ["video/mp4;codecs=avc1.640033", "video/mp4", "video/webm;codecs=vp9", "video/webm"].find(type => window.MediaRecorder?.isTypeSupported(type));
+  if (!kind) return say("This browser cannot record video. The command-line tool makes animated GIFs.");
+  const sheet = paper(1080), paint = makePainter(sheet, scene, poster, STYLES[look]), start = from();
+  paint(start, { stamp: true });
+  const recorder = new MediaRecorder(sheet.captureStream(30), { mimeType: kind, videoBitsPerSecond: 16e6 }), parts = [];
   recorder.ondataavailable = event => parts.push(event.data);
   const finished = new Promise(done => (recorder.onstop = done));
   recorder.start();
@@ -401,59 +421,83 @@ $("video").addEventListener("click", async () => {
   await new Promise(done => {
     const clock = setInterval(() => {
       const passed = performance.now() - began;
-      frame(Math.min(LAST, Math.max(start, start + Math.floor((passed - 1000) / 130) + 1)));
-      $("status").textContent = `Recording, ${Math.max(0, Math.ceil((length - passed) / 1000))} seconds left`;
+      paint(Math.min(LAST, Math.max(start, start + Math.floor((passed - 1000) / 130) + 1)), { stamp: true });
+      say(`Recording, ${Math.max(0, Math.ceil((length - passed) / 1000))} seconds left`);
       if (passed >= length) done(clearInterval(clock));
     }, 1000 / 30);
   });
   recorder.stop();
   await finished;
-  controls.forEach(c => (c.disabled = false));
-  canvas.style.pointerEvents = "";
   save(new Blob(parts, { type: kind }), kind.includes("mp4") ? "mp4" : "webm");
+}
+
+const savers = {
+  png: () => savePicture("image/png", "png"),
+  video: saveVideo,
+};
+
+$("save").addEventListener("click", async () => {
+  if (!scene) return say("Wait for the streets to load.");
+  await document.fonts.load(`800 20px ${FACE}`);
+  stop();
+  const controls = document.querySelectorAll("main :is(button, select, input)");
+  controls.forEach(c => (c.disabled = true));
+  canvas.style.pointerEvents = "none";
+  say("Drawing");
+  await new Promise(done => setTimeout(done, 30));
+  try {
+    await savers[$("format").value]();
+  } catch {
+    say("The file could not be made. Try a smaller size.");
+  } finally {
+    controls.forEach(c => (c.disabled = false));
+    canvas.style.pointerEvents = "";
+  }
 });
 
 $("share").addEventListener("click", async () => {
-  const link = { title: document.title, text: `${city.name}: ${note()}`, url: address() };
+  const link = { title: document.title, text: `${city.name}: ${poster.note}`, url: address() };
   try {
     if (navigator.share && matchMedia("(pointer: coarse)").matches) return await navigator.share(link);
     await navigator.clipboard.writeText(link.url);
-    $("status").textContent = "Link copied";
+    say("Link copied");
   } catch (error) {
-    if (error.name !== "AbortError") $("status").textContent = `Copy this link: ${link.url}`;
+    if (error.name !== "AbortError") say(`Copy this link: ${link.url}`);
   }
 });
 
 // Start
 
-const asked = new URLSearchParams(location.search);
-const bars = Array.from({ length: 30 }, () => $("ramp").appendChild(document.createElement("i")));
-const own = (asked.get("colours") || "").split("-");
-if (own.length === 3 && own.every(c => /^[0-9a-f]{6}$/i.test(c))) own.forEach((c, i) => (pickers[i].value = "#" + c));
+const asked = new URLSearchParams(location.search), own = (asked.get("colours") || "").split("-");
+const ownAsked = own.length === 3 && own.every(c => /^[0-9a-f]{6}$/i.test(c));
+if (ownAsked) own.forEach((c, i) => (pickers[i].value = "#" + c));
 STYLES.own = ownStyle(...pickers.map(p => p.value));
 for (const [name, style] of Object.entries(STYLES)) {
-  const option = document.createElement("input"), words = name === "own" ? "Your own colours" : name[0].toUpperCase() + name.slice(1);
-  Object.assign(option, { type: "radio", name: "look", value: name, title: words });
-  option.setAttribute("aria-label", words);
-  option.style.setProperty("--sample", name === "own" ? "conic-gradient(#d33, #dd3, #3b3, #3bd, #33d, #d3d, #d33)"
-    : `radial-gradient(${style.old} 30%, ${style.ramp[1]} 31% 52%, ${style.ramp[3]} 53%)`);
+  const label = document.createElement("label"), option = document.createElement("input"), sample = document.createElement("canvas");
+  Object.assign(option, { type: "radio", name: "look", value: name });
+  Object.assign(sample, { width: 144, height: 192 });
+  sample.dataset.look = name;
+  sample.style.background = style.page;
+  label.append(option, sample, name === "own" ? "Your own" : name[0].toUpperCase() + name.slice(1));
   option.addEventListener("change", () => { setLook(name); history.replaceState(null, "", address()); });
-  $("looks").append(option);
+  looks.append(label);
 }
-for (const picker of pickers) picker.addEventListener("input", () => { setLook("own"); history.replaceState(null, "", address()); });
+for (const picker of pickers) picker.addEventListener("input", () => { setLook("own"); drawOwnSample(); history.replaceState(null, "", address()); });
 $("since").addEventListener("change", () => {
   since = Number($("since").value);
-  describe();
   history.replaceState(null, "", address());
   stop();
+  refresh();
+  drawSamples(loading);
   show(calm ? LAST : from());
   if (!calm) play();
 });
+$("size").addEventListener("change", () => { stop(); refresh(); addStreets(); });
 slider.addEventListener("input", () => { stop(); show(Number(slider.value)); });
 $("play").addEventListener("click", () => (timer ? stop() : play()));
 addEventListener("resize", fitName);
-document.fonts.ready.then(fitName);
+document.fonts.load("800 20px Figtree").then(() => { fitName(); show(shown); });
 since = Math.min(2010, Math.max(1985, Number(asked.get("since")) || 1985));
-setLook(own.length === 3 ? "own" : asked.get("style"));
+setLook(ownAsked ? "own" : asked.get("style"));
 describe();
-open(city, true);
+open(city, { keepAddress: true, at: askedView() });
