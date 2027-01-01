@@ -1,10 +1,13 @@
 """Type a city, get a poster of how it grew, coloured by the year each part was built."""
 import argparse, pathlib, re, sys
 
+import numpy as np
+
 from . import places
 from .growth import Growth, fitting_radius
-from .poster import SAMPLES, STYLES, can_draw, draw
+from .poster import SAMPLES, STYLES, animate, can_draw, draw
 from .tiles import DownloadError, read_circle
+from .water import read_water
 
 WIDEST = 16  # km, the largest radius chosen without being asked
 NUMBER = r"[-+]?\d+(?:\.\d+)?"
@@ -22,12 +25,16 @@ def parse(argv):
                         help=f"radius of the circle, 2 to 60 (default: fits the city, at most {WIDEST})")
     parser.add_argument("-s", "--style", choices=STYLES, default="night", help="colours (default: night)")
     parser.add_argument("-t", "--title", help="title on the poster (default: the city's name)")
-    parser.add_argument("-o", "--output", type=pathlib.Path, metavar="FILE", help="PNG file to write (default: <city>-<style>.png)")
+    parser.add_argument("-a", "--animate", action="store_true", help="make a GIF in which the city grows year by year")
+    parser.add_argument("-o", "--output", type=pathlib.Path, metavar="FILE", help="file to write, .png or .gif (default: <city>-<style>.png)")
     args = parser.parse_args(argv)
     if args.radius is not None and not 2 <= args.radius <= 60:
         parser.error("the radius must be between 2 and 60 km")
-    if args.output and args.output.suffix.lower() != ".png":
-        parser.error("the output file must end in .png")
+    if args.output and args.output.suffix.lower() not in (".png", ".gif"):
+        parser.error("the output file must end in .png or .gif")
+    args.animate |= bool(args.output and args.output.suffix.lower() == ".gif")
+    if args.animate and args.output and args.output.suffix.lower() != ".gif":
+        parser.error("an animation must be written to a .gif file")
     return args
 
 
@@ -57,9 +64,17 @@ def run(args):
     growth = Growth(years, inside, region=Growth(*around))
     if not growth.total:
         raise places.NotFound("The data shows nothing built in this circle.")
-    path = args.output or pathlib.Path(places.normalise(title).replace(" ", "-") + f"-{args.style}.png")
+    path = args.output or pathlib.Path(places.normalise(title).replace(" ", "-") + f"-{args.style}" + (".gif" if args.animate else ".png"))
     path.parent.mkdir(parents=True, exist_ok=True)
-    draw(years, inside, title, subtitle, growth, radius, args.style).save(path)
+    water = read_water(lat, lon, radius, SAMPLES)
+    if water is None:
+        print("Note: The water map could not be read, so sea and land look the same. Run it again later to add water.")
+        water = np.zeros_like(inside)
+    poster = draw(years, water, inside, title, subtitle, growth, radius, args.style)
+    if args.animate:
+        animate(poster, years, water, inside, growth, args.style, path)
+    else:
+        poster.save(path)
 
     print(f"Circle {2 * radius:g} km across" + ("" if args.radius else " (change it with --radius)"))
     print(growth.headline())

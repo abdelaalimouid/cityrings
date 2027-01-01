@@ -3,9 +3,12 @@ import numpy as np
 import pytest
 import rasterio
 
-from city_growth import places, tiles
+from PIL import Image
+
+from city_growth import places, tiles, water
 from city_growth.cli import main, parse
 from city_growth.growth import Growth, fitting_radius
+from city_growth.poster import STYLES, colours
 
 
 def growth(by_1985, yearly, region=None):
@@ -21,6 +24,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setenv("CITY_GROWTH_CACHE", str(tmp_path))
     monkeypatch.setattr(tiles, "fetch", lambda url, say: pytest.fail(f"tried to download {url}"))
     monkeypatch.setattr(tiles, "existing_tiles", lambda: {"-2_-2", "-2_0", "0_-2", "0_0"})
+    monkeypatch.setattr(water, "_square", lambda col, row, say: np.full((2000, 2000), col < 360))  # sea in the west
     edge = 38  # the real tiles reach this many pixels over their border
     for name in tiles.existing_tiles():
         west, south = (int(part) for part in name.split("_"))
@@ -121,10 +125,37 @@ def test_coordinates_in_any_form(argv):
     assert parse(argv).place == ["-33.9", "18.4"]
 
 
-def test_poster_from_start_to_end(world, tmp_path, capsys):
-    out = tmp_path / "posters" / "gulf.png"
+def test_water_lies_on_the_same_points(world):
+    sea = water.read_water(0, 0, 10, 400)
+    assert sea[:, :200].all() and not sea[:, 200:].any()
+
+
+def test_water_that_cannot_be_read_does_not_stop_the_poster(world, monkeypatch, capsys):
+    def broken(*_):
+        raise rasterio.errors.RasterioIOError("no network")
+    monkeypatch.setattr(water, "_square", broken)
+    assert main(["0", "0", "--radius", "5", "-o", str(world / "dry.png")]) == 0
+    assert "sea and land look the same" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name", STYLES)
+def test_later_years_only_get_lighter_or_darker(name):
+    light = colours(STYLES[name])[1986:] @ [0.2126, 0.7152, 0.0722]
+    steps = np.diff(light)
+    assert (steps > 0).all() or (steps < 0).all()
+
+
+def test_poster_from_start_to_end(world, capsys):
+    out = world / "posters" / "gulf.png"
     assert main(["0", "0", "--title", "Null Island", "--radius", "5", "-o", str(out)]) == 0
-    assert out.stat().st_size > 50_000 and "25% is dated 1990 alone" in capsys.readouterr().out
+    assert Image.open(out).size == (2400, 3200) and "25% is dated 1990 alone" in capsys.readouterr().out
+
+
+def test_animation_has_one_frame_for_each_date(world):
+    out = world / "gulf.gif"
+    assert main(["0", "0", "--radius", "5", "-o", str(out)]) == 0
+    film = Image.open(out)
+    assert film.size == (720, 960) and film.n_frames >= 5  # years without change share a frame
 
 
 def test_mistakes_give_one_clear_line(capsys):
