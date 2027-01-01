@@ -1,16 +1,18 @@
-"""Type a city, get a poster of how it grew, coloured by the year each part was built."""
+"""Type a city, get a poster of how it grew, coloured by the year each part was first built up."""
 import argparse, pathlib, re, sys
 
 import numpy as np
 
 from . import places
+from .files import write_csv, write_svg
 from .growth import Growth, fitting_radius
-from .poster import SAMPLES, STYLES, animate, can_draw, draw
-from .tiles import DownloadError, read_circle
+from .poster import SAMPLES, SIZES, STYLES, animate, can_draw, draw, own_style
+from .tiles import DownloadError, km_per_degree, read_circle
 from .water import read_water
 
 WIDEST = 16  # km, the largest radius chosen without being asked
 NUMBER = r"[-+]?\d+(?:\.\d+)?"
+ENDINGS = (".png", ".pdf", ".svg", ".gif", ".csv")
 
 
 def parse(argv):
@@ -18,23 +20,43 @@ def parse(argv):
     pair = re.compile(rf"({NUMBER})\s*,\s*({NUMBER})")
     argv = [part for arg in argv for part in (pair.fullmatch(arg).groups() if pair.fullmatch(arg) else [arg])]
     parser = argparse.ArgumentParser(prog="city-growth", description=__doc__, epilog=(
-        "examples: city-growth Casablanca | city-growth Paris, Texas --radius 8 | "
+        "examples: city-growth Casablanca | city-growth Paris, Texas --radius 8 | city-growth Fes --since 1994 | "
         "city-growth 30.146 31.30 --title 'North Cairo' --style paper"))
     parser.add_argument("place", nargs="+", help="a city ('Fes' or 'Paris, Texas'), or a latitude and a longitude")
+    parser.add_argument("-y", "--since", type=int, metavar="YEAR",
+                        help="show what is newer than this year, such as the year you were born (1986 to 2010)")
+    parser.add_argument("-m", "--mark", nargs=2, type=float, metavar=("LAT", "LON"), help="put a ring around a place, such as your home")
     parser.add_argument("-r", "--radius", type=float, metavar="KM",
                         help=f"radius of the circle, 2 to 60 (default: fits the city, at most {WIDEST})")
-    parser.add_argument("-s", "--style", choices=STYLES, default="night", help="colours (default: night)")
+    parser.add_argument("-s", "--style", choices=STYLES, help="colours (default: night)")
+    parser.add_argument("-c", "--colors", "--colours", metavar="LIST",
+                        help="your own colours: the background, then two or more for the years, as in '#101820,#3b5fb5,#e9f99a'")
+    parser.add_argument("-z", "--size", choices=SIZES, default="poster",
+                        help=", ".join(f"{name} {w} x {h}" for name, (w, h) in SIZES.items()) + " pixels (default: poster)")
     parser.add_argument("-t", "--title", help="title on the poster (default: the city's name)")
     parser.add_argument("-a", "--animate", action="store_true", help="make a GIF in which the city grows year by year")
-    parser.add_argument("-o", "--output", type=pathlib.Path, metavar="FILE", help="file to write, .png or .gif (default: <city>-<style>.png)")
+    parser.add_argument("-o", "--output", type=pathlib.Path, metavar="FILE",
+                        help="file to write: .png, .pdf, .svg (in layers), .gif (animated) or .csv (yearly figures)")
     args = parser.parse_args(argv)
     if args.radius is not None and not 2 <= args.radius <= 60:
         parser.error("the radius must be between 2 and 60 km")
-    if args.output and args.output.suffix.lower() not in (".png", ".gif"):
-        parser.error("the output file must end in .png or .gif")
-    args.animate |= bool(args.output and args.output.suffix.lower() == ".gif")
-    if args.animate and args.output and args.output.suffix.lower() != ".gif":
+    if args.since is not None and not 1986 <= args.since <= 2010:
+        parser.error("the year must be between 1986 and 2010, because the data runs from 1985 to 2015")
+    if args.style and args.colors:
+        parser.error("give a style or your own colours, not both")
+    args.look = args.style or "night"
+    args.style = STYLES[args.look]
+    if args.colors:
+        colors = re.split(r"[\s,]+", args.colors.strip())
+        if len(colors) < 3 or not all(re.fullmatch(r"#?[0-9a-fA-F]{6}", c) for c in colors):
+            parser.error("give at least three colours of six digits, such as '#101820,#3b5fb5,#e9f99a'")
+        args.look, args.style = "own", own_style(*("#" + c.lstrip("#") for c in colors))
+    ending = args.output.suffix.lower() if args.output else ".gif" if args.animate else ".png"
+    if ending not in ENDINGS:
+        parser.error("the output file must end in " + ", ".join(ENDINGS[:-1]) + " or " + ENDINGS[-1])
+    if args.animate and ending != ".gif":
         parser.error("an animation must be written to a .gif file")
+    args.ending = ending
     return args
 
 
@@ -61,20 +83,35 @@ def run(args):
     around = read_circle(lat, lon, WIDEST, 1000)
     radius = args.radius or fitting_radius(around[0], WIDEST)
     years, inside = read_circle(lat, lon, radius, SAMPLES)
-    growth = Growth(years, inside, region=Growth(*around))
+    growth = Growth(years, inside, region=Growth(*around), since=args.since)
     if not growth.total:
         raise places.NotFound("The data shows nothing built in this circle.")
-    path = args.output or pathlib.Path(places.normalise(title).replace(" ", "-") + f"-{args.style}" + (".gif" if args.animate else ".png"))
+    mark = None
+    if args.mark:
+        north, east = km_per_degree(args.mark[0])
+        mark = (args.mark[1] - lon) * east / radius, (lat - args.mark[0]) * north / radius
+        if np.hypot(*mark) >= 1:
+            raise places.NotFound("The marked place is outside the circle. Give a larger --radius, or coordinates nearer to it.")
+        year = int(years[tuple(int((v + 1) / 2 * SAMPLES) for v in reversed(mark))])
+        print("The marked place was " + ("not built up by 2015" if not year else "built up by 1985" if year == 1985 else f"first built up in {year}"))
+
+    path = args.output or pathlib.Path(places.normalise(title).replace(" ", "-") + f"-{args.look}{args.ending}")
     path.parent.mkdir(parents=True, exist_ok=True)
-    water = read_water(lat, lon, radius, SAMPLES)
-    if water is None:
-        print("Note: The water map could not be read, so sea and land look the same. Run it again later to add water.")
-        water = np.zeros_like(inside)
-    poster = draw(years, water, inside, title, subtitle, growth, radius, args.style)
-    if args.animate:
-        animate(poster, years, water, inside, growth, args.style, path)
+    if args.ending == ".csv":
+        write_csv(path, growth, radius)
     else:
-        poster.save(path)
+        water = read_water(lat, lon, radius, SAMPLES)
+        if water is None:
+            print("Note: The water map could not be read, so sea and land look the same. Run it again later to add water.")
+            water = np.zeros_like(inside)
+        poster = years, water, inside, title, subtitle, growth, radius, args.style
+        more = dict(size=SIZES[args.size], mark=mark)
+        if args.ending == ".gif":
+            animate(path, *poster, **more)
+        elif args.ending == ".svg":
+            write_svg(path, *poster, **more)
+        else:
+            draw(*poster, **more).save(path, **(dict(dpi=(300, 300)) if args.ending == ".png" else dict(resolution=300)))
 
     print(f"Circle {2 * radius:g} km across" + ("" if args.radius else " (change it with --radius)"))
     print(growth.headline())

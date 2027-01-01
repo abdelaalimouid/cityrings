@@ -1,13 +1,12 @@
-"""Draw the poster."""
+"""Draw the poster, as a picture, an animation or a drawing in layers."""
 import functools, pathlib
 
 import numpy as np
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 FONT = pathlib.Path(__file__).parent / "data" / "Figtree.ttf"
-WIDTH, HEIGHT, MARGIN = 2400, 3200, 160
-DISC = WIDTH - 2 * MARGIN
-SAMPLES = DISC * 2  # the map is sampled at twice its printed size, then reduced
+SIZES = {"poster": (2400, 3200), "a3": (3508, 4961), "phone": (1440, 3120), "desktop": (3840, 2160)}
+SAMPLES = 4160  # the map is sampled at about twice its printed size, then reduced
 
 LAND, WATER = 0, 1  # pixel values below 1985
 
@@ -40,78 +39,110 @@ def can_draw(text):
     return all(c.isspace() or bytes(font(40, 700).getmask(c)) != box for c in text)
 
 
-def colours(style):
-    """Colour for each pixel value, from 0 to 2015."""
+def own_style(page, *ramp):
+    """A style from a background and two or more colours for the years, oldest first."""
+    rgb = [np.array(ImageColor.getrgb(c)[:3]) for c in (page, *ramp)]
+    mix = lambda other, part: "#%02x%02x%02x" % tuple(np.round(rgb[0] + (np.array(ImageColor.getrgb(other)) - rgb[0]) * part).astype(int))
+    ink = "#f5f5f5" if rgb[0] @ [0.299, 0.587, 0.114] < 128 else "#161616"
+    return dict(page=mix(page, 0), disc=mix(ink, 0.07), water=mix("#2b7fb0", 0.3), old=mix(ink, 0.35), ink=ink,
+                quiet=mix(ink, 0.65), ramp=["#%02x%02x%02x" % tuple(c) for c in rgb[1:]])
+
+
+def colours(style, old_until=1985):
+    """Colour for each pixel value, from 0 to 2015. The ramp is spread over the years after old_until."""
     rgb = lambda text: [int(text[i:i + 2], 16) for i in (1, 3, 5)]
     table = np.zeros((2016, 3))
-    table[LAND], table[WATER], table[WATER + 1:1986] = rgb(style["disc"]), rgb(style["water"]), rgb(style["old"])
+    table[LAND], table[WATER], table[WATER + 1:] = rgb(style["disc"]), rgb(style["water"]), rgb(style["old"])
     stops = np.array([rgb(c) for c in style["ramp"]])
     for channel in range(3):
-        table[1986:, channel] = np.interp(np.linspace(0, 1, 30), np.linspace(0, 1, len(stops)), stops[:, channel])
+        table[old_until + 1:, channel] = np.interp(np.linspace(0, 1, 2015 - old_until), np.linspace(0, 1, len(stops)), stops[:, channel])
     return table.astype("uint8")
 
 
-def _ground(years, water, until=2015):
+class Sheet:
+    """Where things go. All positions are in units: 2400 of them fit in the shorter side."""
+
+    def __init__(self, size):
+        self.size, self.unit = size, min(size) / 2400
+        width, height = (side / self.unit for side in size)
+        if width > height:  # the words stand beside the disc
+            self.disc, self.left, self.down, self.span = (160, 160), 2440, -1575, width - 2600
+        else:  # below it, and both in the middle of a taller sheet
+            self.down = (height - 3200) / 2
+            self.disc, self.left, self.span = (160, 160 + self.down), 160, 2080
+
+    def words_and_boxes(self, style, growth, title, subtitle, radius_km, water, until=2015, stamp=False):
+        """Everything but the map: ("text", x, y, words, size, weight, colour, anchor) and ("box", x0, y0, x1, y1, colour)."""
+        left, span, y = self.left, self.span, lambda value: value + self.down
+        ink, quiet, old = style["ink"], style["quiet"], growth.old_until
+
+        def text(x, height, words, size, weight, colour, anchor="ls"):
+            widest = span if anchor == "ls" else 1e9
+            size = min(size, size * widest / font(100, weight).getlength(words) * 100 / size)
+            return "text", x, y(height), words, size, weight, colour, anchor
+
+        yield text(left - 4, 2555, title, 218, 700, ink)
+        yield text(left, 2684, subtitle, 55, 450, quiet)
+
+        # The legend: a block for everything older, then a skyline with one building for each year.
+        block, start = span * 0.144, left + span * 0.154
+        cell = (left + span - start) / 30
+        table, tallest = colours(style, old), max(growth.shares[old - 1984:].max(), 1e-9)
+        yield "box", left, y(2790), left + block, y(2846), style["old"]
+        for i, year in enumerate(range(1986, 2016)):
+            shown = old < year <= until
+            top = 2790 - 84 * growth.shares[year - 1985] / tallest if shown else 2790
+            yield "box", start + i * cell, y(top), start + (i + 1) * cell, y(2846), "#%02x%02x%02x" % tuple(table[year]) if shown else style["disc"]
+        yield text(left, 2913, f"by {old}", 47, 450, ink)
+        for year, x, anchor in ((1986, start, "ls"), (1995, start + 9.5 * cell, "ms"), (2005, start + 19.5 * cell, "ms"), (2015, left + span, "rs")):
+            if year > old or year > 1986:
+                yield text(x, 2913, str(year), 47, 450, quiet if year <= old else ink, anchor)
+
+        yield text(left, 3028, growth.headline(), 55, 450, ink)
+        credit = [f"Circle {2 * radius_km:g} km across. Data: World Settlement Footprint Evolution, DLR, CC BY 4.0."]
+        credit += ["Water: EC JRC/Google."] if water else []
+        lines = [" ".join(credit)] if span > 2000 else credit
+        for i, line in enumerate(lines):
+            yield text(left, 3106 + 54 * i, line, 37, 450, quiet)
+        if stamp:
+            yield text(160, 255 + self.disc[1] - 160 - self.down, str(until), 130, 700, ink)
+
+
+def ground(years, water, until=2015):
     """What lay under each point in a year: the year it was built up, or else water or land."""
     return np.where((years > 0) & (years <= until), years, np.uint16(WATER) * water)
 
 
-def _map(ground, inside, style, size):
-    pixels = colours(style)[ground]
+def draw(years, water, inside, title, subtitle, growth, radius_km, style, size=SIZES["poster"], mark=None, until=2015, stamp=False):
+    """The poster as a picture. mark is a place on the disc, from (-1, -1) at the top left to (1, 1)."""
+    sheet = Sheet(size)
+    unit, disc = sheet.unit, round(2080 * sheet.unit)
+    picture = Image.new("RGB", size, style["page"])
+    pixels = colours(style, growth.old_until)[ground(years, water, until)]
     pixels[~inside] = ImageColor.getrgb(style["page"])
-    return Image.fromarray(pixels).resize((size, size), Image.LANCZOS)
+    corner = tuple(round(v * unit) for v in sheet.disc)
+    picture.paste(Image.fromarray(pixels).resize((disc, disc), Image.LANCZOS), corner)
+    pen = ImageDraw.Draw(picture)
+    for kind, *item in sheet.words_and_boxes(style, growth, title, subtitle, radius_km, water.any(), until, stamp):
+        if kind == "box":
+            x0, y0, x1, y1, colour = item
+            pen.rectangle([round(x0 * unit), round(y0 * unit), round(x1 * unit) - 1, round(y1 * unit) - 1], fill=colour)
+        else:
+            x, y, words, points, weight, colour, anchor = item
+            pen.text((x * unit, y * unit), words, colour, font(max(1, round(points * unit)), weight), anchor=anchor)
+    if mark:
+        x, y = (corner[i] + (mark[i] + 1) / 2 * disc for i in (0, 1))
+        for radius, width, colour in ((38, 20, style["page"]), (34, 11, style["ink"])):
+            pen.ellipse([x - radius * unit, y - radius * unit, x + radius * unit, y + radius * unit], outline=colour, width=max(1, round(width * unit)))
+    return picture
 
 
-def _legend(pen, style, growth, until=2015, scale=1.0):
-    """One block for everything older than the record, then one cell for each year."""
-    table, start, cell = colours(style), MARGIN + 320, (DISC - 320) / 30
-    box = lambda x0, x1: [v * scale for v in (x0, 2790, x1, 2846)]
-    pen.rectangle(box(MARGIN, MARGIN + 300), fill=style["old"])
-    for i, year in enumerate(range(1986, 2016)):
-        shown = growth.old_until < year <= until
-        pen.rectangle(box(start + i * cell, start + (i + 1) * cell), fill=tuple(table[year].tolist()) if shown else style["disc"])
-
-
-def draw(years, water, inside, title, subtitle, growth, radius_km, style_name):
-    style = STYLES[style_name]
-    ink, quiet = style["ink"], style["quiet"]
-    poster = Image.new("RGB", (WIDTH, HEIGHT), style["page"])
-    poster.paste(_map(_ground(years, water), inside, style, DISC), (MARGIN, MARGIN))
-    pen = ImageDraw.Draw(poster)
-
-    size = 218
-    while pen.textlength(title, font(size, 700)) > DISC and size > 60:
-        size -= 2
-    pen.text((MARGIN - 4, 2555), title, ink, font(size, 700), anchor="ls")
-    pen.text((MARGIN, 2684), subtitle, quiet, font(55, 450), anchor="ls")
-
-    _legend(pen, style, growth)
-    label, start, cell = font(47, 450), MARGIN + 320, (DISC - 320) / 30
-    pen.text((MARGIN, 2913), f"by {growth.old_until}", ink, label, anchor="ls")
-    for year, x, anchor in ((1986, start, "ls"), (1995, start + 9.5 * cell, "ms"),
-                            (2005, start + 19.5 * cell, "ms"), (2015, start + DISC - 320, "rs")):
-        pen.text((x, 2913), str(year), quiet if year <= growth.old_until else ink, label, anchor=anchor)
-
-    pen.text((MARGIN, 3028), growth.headline(), ink, font(55, 450), anchor="ls")
-    credit = f"Circle {2 * radius_km:g} km across. Data: World Settlement Footprint Evolution, DLR, CC BY 4.0."
-    credit += " Water: EC JRC/Google." if water.any() else ""
-    pen.text((MARGIN, 3106), credit, quiet, font(37, 450), anchor="ls")
-    return poster
-
-
-def animate(poster, years, water, inside, growth, style_name, path, width=720):
-    """Save the poster as a GIF in which the city grows year by year."""
-    style, scale = STYLES[style_name], width / WIDTH
-    years, water, inside = years[::2, ::2], water[::2, ::2], inside[::2, ::2]
-    still = poster.resize((width, round(HEIGHT * scale)), Image.LANCZOS)
-    palette = still.quantize(192)
-    frames = []
-    for year in range(growth.old_until, 2016):
-        frame = still.copy()
-        frame.paste(_map(_ground(years, water, year), inside, style, round(DISC * scale)), (round(MARGIN * scale),) * 2)
-        pen = ImageDraw.Draw(frame)
-        _legend(pen, style, growth, year, scale)
-        pen.text((MARGIN * scale, MARGIN * scale), str(year), style["ink"], font(round(130 * scale), 700), anchor="lt")
-        frames.append(frame.quantize(palette=palette, dither=Image.Dither.NONE))
-    times = [1000] + [130] * (len(frames) - 2) + [3000]
-    frames[0].save(path, save_all=True, append_images=frames[1:], duration=times, loop=0)
+def animate(path, years, water, inside, *words, size=SIZES["poster"], **more):
+    """Save a GIF in which the city grows year by year. Takes the same as draw, after the path."""
+    growth, scale = words[2], 720 / min(size)
+    small = tuple(round(side * scale) for side in size)
+    frames = [draw(years[::2, ::2], water[::2, ::2], inside[::2, ::2], *words, size=small, until=year, stamp=True, **more)
+              for year in range(growth.old_until, 2016)]
+    palette = frames[-1].quantize(192)
+    frames = [frame.quantize(palette=palette, dither=Image.Dither.NONE) for frame in frames]
+    frames[0].save(path, save_all=True, append_images=frames[1:], duration=[1000] + [130] * (len(frames) - 2) + [3000], loop=0)
