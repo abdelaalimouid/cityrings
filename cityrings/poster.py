@@ -129,6 +129,12 @@ class Sheet:
             yield text(left, 3118 + 48 * i, line, 34, 450, quiet)
 
 
+def area(points):
+    """Of a closed shape. Holes, such as islands, have a negative one."""
+    x, y = points[:, 0], points[:, 1]
+    return (x[:-1] @ y[1:] - x[1:] @ y[:-1]) / 2
+
+
 class Scene:
     """Everything that is drawn, ready in units: water, parks, and streets cut where their year changes."""
 
@@ -159,6 +165,8 @@ class Scene:
                 for start, end in zip([0, *cuts], [*cuts, len(code)]):
                     self.streets.append((kind, int(code[start]), points[start:end + 1]))
         self.streets.sort(key=lambda street: -street[0])  # main roads last, on top
+        for shapes in (self.water, self.parks):
+            shapes.sort(key=lambda points: -abs(area(points)))  # an island comes after its sea, and its lake after that
 
     @staticmethod
     def _calm(code, size):
@@ -200,8 +208,11 @@ def draw(scene, title, subtitle, growth, radius_km, style, mark=None, animated=F
     canvas = Image.new("RGB", big, style["page"])
     pen = ImageDraw.Draw(canvas)
     for shapes, colour in ((scene.parks, style["park"]), (scene.water, style["water"])):
+        mask = Image.new("L", big)
+        cut = ImageDraw.Draw(mask)
         for shape in shapes:
-            pen.polygon(place(shape), fill=colour)
+            cut.polygon(place(shape), fill=255 if area(shape) > 0 else 0)
+        canvas.paste(colour, (0, 0, *big), mask)
     for line in scene.rivers:
         pen.line(place(line), fill=style["water"], width=max(1, round(9 * unit)))
 
