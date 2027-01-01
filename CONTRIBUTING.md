@@ -55,5 +55,18 @@ uv run tools/build_site.py site-data site-built
 python3 -m http.server --directory site-built
 ```
 
+## Versions
+
+A version has three numbers, such as 1.4.2:
+
+- The last one goes up for fixes: 1.4.3
+- The middle one goes up for new features: 1.5.0
+- The first one goes up when a command that worked before no longer works the same way: 2.0.0
+
+To release a version, change the number in `pyproject.toml` and `CITATION.cff` and name the changes in `CHANGELOG.md`.
+Then publish a release on GitHub with the tag `v1.5.0`. That tests the package and puts it on PyPI.
+
+## Large changes
+
 Before a large change, open an issue, so that nobody works for nothing. Both data services are free and run by small
 teams: download one satellite tile at a time and at most four street tiles, and never copy whole regions.
