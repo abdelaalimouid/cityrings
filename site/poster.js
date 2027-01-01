@@ -110,7 +110,7 @@ function* wordsAndBoxes(sheet, style, table, poster, code) {
 export function makePainter(canvas, scene, poster, style, plain = false) { // plain: for very small pictures
   const size = [canvas.width, canvas.height], pen = canvas.getContext("2d"), sheet = layout(size), { unit, centre: [cx, cy] } = sheet;
   const table = colours(style, poster.old), walls = table.map(c => mix(c, style.page, .28)), old = poster.old - 1984;
-  const layer = blank(...size), small = blank(Math.ceil(size[0] / 10), Math.ceil(size[1] / 10)), scale = 1200 / poster.view.radius;
+  const layer = blank(...size), tint = blank(...size), small = blank(Math.ceil(size[0] / 10), Math.ceil(size[1] / 10)), scale = 1200 / poster.view.radius;
   let upTo = 0;
 
   function land(from, to) { // built-up land, faintly in the colour of its year
@@ -118,8 +118,19 @@ export function makePainter(canvas, scene, poster, style, plain = false) { // pl
     const packed = table.map(rgb).map(([r, g, b]) => (43 << 24 | b << 16 | g << 8 | r) >>> 0);
     for (let i = 0; i < out.length; i++) if (poster.years[i] >= from && poster.years[i] <= to) out[i] = packed[poster.years[i]];
     grid.putImageData(image, 0, 0);
-    layer.imageSmoothingEnabled = false;
-    layer.drawImage(grid.canvas, cx - (poster.reach + poster.view.x) * scale, cy - (poster.reach + poster.view.y) * scale, 2 * poster.reach * scale, 2 * poster.reach * scale);
+    tint.setTransform(1, 0, 0, 1, 0, 0);
+    tint.clearRect(0, 0, ...size);
+    tint.setTransform(unit, 0, 0, unit, 0, 0);
+    tint.imageSmoothingEnabled = false;
+    tint.drawImage(grid.canvas, cx - (poster.reach + poster.view.x) * scale, cy - (poster.reach + poster.view.y) * scale, 2 * poster.reach * scale, 2 * poster.reach * scale);
+    if (scene) { // the squares of the satellite data reach into the water: cut them at the shore
+      tint.globalCompositeOperation = "destination-out";
+      tint.fill(scene.water.path);
+      tint.globalCompositeOperation = "source-over";
+    }
+    layer.setTransform(1, 0, 0, 1, 0, 0);
+    layer.drawImage(tint.canvas, 0, 0);
+    layer.setTransform(unit, 0, 0, unit, 0, 0);
   }
   function build(from, to, one) {
     if (!scene) return;
