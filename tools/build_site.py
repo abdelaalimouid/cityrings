@@ -132,7 +132,7 @@ def main(data, out):
     left_out = len(cities) - len(fair)
     home = next(c for c in cities if c["slug"] == HOME)
     write(out / "index.html", home, "./", url=SITE,
-          title="Cityrings: how much of your city is newer than you?",
+          title="Cityrings: free city map posters that show how your city grew",
           heading="How much of your city is newer than you?",
           description=f"Every street in your city, coloured by the year its area was first built up. {len(cities)} cities, free map posters, wallpapers and videos to save.",
           ranking_title="Which cities grew the most", ranking_start=1,
@@ -149,7 +149,7 @@ def main(data, out):
             first, near = 1, fair[:12]
             text = f"{html.escape(name)} is not in this list, because its early satellite images are missing or faulty. These cities grew the most."
         write(out / city["slug"] / "index.html", city, "../", url=f"{SITE}{city['slug']}/",
-              title=f"How {name} grew, 1985 to 2015: street map coloured by year", heading=f"How {name} grew from 1985 to 2015",
+              title=f"{name} map poster: how the city grew from 1985 to 2015", heading=f"How {name} grew from 1985 to 2015",
               description=f"Watch {commas(name, city['country'])} grow street by street. {city['note']} Save it as a free map poster, wallpaper or video.",
               ranking_title=f"How {html.escape(name)} compares", ranking_start=first, ranking_text=text,
               ranking="\n".join(row(c, rank[c["slug"]], "../") for c in near), ranking_after='<p><a href="../#ranking">See all cities</a></p>')
