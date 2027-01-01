@@ -14,15 +14,15 @@ LAND, WATER = 0, 1  # pixel values below 1985
 # "old" is everything built up by 1985. The ramp runs from 1986 to 2015 and only ever gets
 # lighter or darker, so the order of the years survives in black and white.
 STYLES = {
-    "night": dict(page="#0e1113", disc="#1b2023", water="#0b1c26", old="#5b6167", ink="#f3efe6", quiet="#98a0a3",
+    "night": dict(page="#0e1113", disc="#1b2023", water="#0d2c3d", old="#5b6167", ink="#f3efe6", quiet="#98a0a3",
                   ramp=["#7d2a1c", "#c4472a", "#ee8a3c", "#ffd27a", "#fff3cf"]),
-    "paper": dict(page="#f3ede0", disc="#e9e1d0", water="#cfdbd9", old="#c3b08d", ink="#2a2320", quiet="#77695a",
+    "paper": dict(page="#f3ede0", disc="#e9e1d0", water="#bfd3d6", old="#c3b08d", ink="#2a2320", quiet="#6d5f51",
                   ramp=["#d79a4b", "#c8642f", "#9c3526", "#5f1f2b", "#2a1526"]),
-    "blueprint": dict(page="#0b1f3a", disc="#12294a", water="#081527", old="#47648c", ink="#eaf2ff", quiet="#8fa8cc",
+    "blueprint": dict(page="#0b1f3a", disc="#12294a", water="#060f1d", old="#47648c", ink="#eaf2ff", quiet="#8fa8cc",
                       ramp=["#2f7fb8", "#45a5cf", "#7cc9dd", "#bce6e8", "#f6fffb"]),
-    "wood": dict(page="#efe2cd", disc="#e6d4b8", water="#cdd3cc", old="#cda673", ink="#3a2314", quiet="#86684c",
+    "wood": dict(page="#efe2cd", disc="#e6d4b8", water="#b9c9c9", old="#cda673", ink="#3a2314", quiet="#74563b",
                  ramp=["#b57f45", "#97602f", "#754322", "#522a17", "#2b140c"]),
-    "aurora": dict(page="#0c0f1a", disc="#151a29", water="#0a1a2b", old="#525a73", ink="#eef3f7", quiet="#8e98ad",
+    "aurora": dict(page="#0c0f1a", disc="#151a29", water="#0a2f4d", old="#525a73", ink="#eef3f7", quiet="#8e98ad",
                    ramp=["#4b2a86", "#3b5fb5", "#1f9ca3", "#5fd08a", "#e9f99a"]),
 }
 
