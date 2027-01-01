@@ -9,4 +9,4 @@ body:
     validations: { required: true }
   - type: textarea
     id: details
-    attributes: { label: Anything else?, description: "If the map is badly centred, paste better coordinates." }
+    attributes: { label: "Anything else?", description: "If the map is badly centred, paste better coordinates." }
