@@ -227,6 +227,7 @@ def draw(scene, title, subtitle, growth, radius_km, style, mark=None, animated=F
         for shape in shapes:
             cut.polygon(place(shape), fill=255 if area(shape) > 0 else 0)
         canvas.paste(colour, (0, 0, *big), mask)
+    dry = ImageChops.invert(mask)
     for line in scene.rivers:
         pen.line(place(line), fill=style["water"], width=max(1, round(9 * unit)))
 
@@ -248,7 +249,8 @@ def draw(scene, title, subtitle, growth, radius_km, style, mark=None, animated=F
             bottom = min(top + 256, big[1])
             box = left, (top - y + half) / (2 * half) * cells, right, (bottom - y + half) / (2 * half) * cells
             code = np.asarray(ground.resize((big[0], bottom - top), Image.NEAREST, box=box))
-            canvas.paste(Image.fromarray(paint[code]), (0, top), Image.fromarray(strength[code]))
+            shore = dry.crop((0, top, big[0], bottom))  # the squares of the satellite data reach into the water
+            canvas.paste(Image.fromarray(paint[code]), (0, top), ImageChops.multiply(Image.fromarray(strength[code]), shore))
 
     walls = [tuple(c) for c in (np.array(table) * 0.72 + np.array(ImageColor.getrgb(style["page"])) * 0.28).astype(int).tolist()]
 
