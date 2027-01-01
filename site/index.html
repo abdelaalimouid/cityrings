@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" data-root="$root" style="$vars">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$title</title>
+<meta name="description" content="$description">
+<link rel="canonical" href="$url">
+<meta property="og:type" content="website">
+<meta property="og:title" content="$title">
+<meta property="og:description" content="$description">
+<meta property="og:url" content="$url">
+<meta property="og:image" content="$image">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="${root}icon.svg">
+<link rel="preload" href="${root}Figtree.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="${root}style.css">
+<script type="application/json" id="styles">$styles</script>
+<script type="application/json" id="first">$city</script>
+<script type="module" src="${root}app.js"></script>
+</head>
+<body>
+<header>
+  <h1 id="heading">$heading</h1>
+  <a href="$repository">Source code on GitHub</a>
+</header>
+<main>
+  <section class="poster" aria-labelledby="heading">
+    <figure>
+      <canvas id="map" width="960" height="960" role="img" aria-label="$alt"></canvas>
+      <output id="year" for="until">2015</output>
+    </figure>
+    <div class="facts">
+      <div class="search">
+        <label for="city">Type a city</label>
+        <input id="city" value="$name" type="text" role="combobox" aria-expanded="false" aria-controls="matches"
+               aria-autocomplete="list" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search">
+        <ul id="matches" role="listbox" aria-label="Cities" hidden></ul>
+      </div>
+      <p id="where">$where</p>
+      <div class="legend">
+        <div class="old"></div>
+        <div class="ramp" id="ramp"></div>
+        <input id="until" type="range" min="1985" max="2015" value="2015" aria-label="Show the city up to this year">
+        <span class="first" id="old">by $old</span><span class="start" id="start" style="--at:0">1986</span><span style="--at:.317">1995</span><span style="--at:.65">2005</span><span class="last">2015</span>
+      </div>
+      <p id="note">$note</p>
+      <div class="actions">
+        <button id="play" type="button">Play</button>
+        <button id="poster" type="button">Save poster</button>
+        <button id="video" type="button">Save video</button>
+        <button id="share" type="button">Share</button>
+      </div>
+      <fieldset id="looks"><legend>Colours</legend></fieldset>
+      <p id="status" role="status"></p>
+    </div>
+  </section>
+
+  <section class="ranking" id="ranking">
+    <h2>$ranking_title</h2>
+    <p>$ranking_text</p>
+    <ol start="$ranking_start">
+$ranking
+    </ol>
+    $ranking_after
+  </section>
+
+  <section class="about">
+    <div>
+      <h2>What the colours show</h2>
+      <p>Each colour is the year in which satellites first saw a place as built up. Each dot is about 30 metres wide.</p>
+      <p>Land that was cleared and built again keeps its first colour, so a renewed city centre still looks old. Everything built by 1985 shares one colour, because the satellite record starts there. It ends in 2015.</p>
+      <p>Early images are missing for some regions. Where that happens, the note next to the map says so and the first colour covers more years.</p>
+    </div>
+    <div id="anywhere">
+      <h2>Make a poster of any place</h2>
+      <p>This site holds $count cities. The free command-line tool knows 70,000 cities, takes any coordinates, and saves posters at print size and animated GIFs.</p>
+      <pre><code>uvx --from git+$repository city-growth "$example"</code></pre>
+      <p>You need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> to run it. <a href="$repository#readme">Read how it works</a>.</p>
+    </div>
+  </section>
+</main>
+<footer>
+  <p>Growth: <a href="https://geoservice.dlr.de/web/maps/eoc:wsfevolution">World Settlement Footprint Evolution</a>, DLR, CC BY 4.0. Water: <a href="https://global-surface-water.appspot.com/">Global Surface Water</a>, EC JRC/Google. City names: <a href="https://www.geonames.org/">GeoNames</a>, CC BY 4.0. Posters you save here are yours to use, as long as the credit line stays on them.</p>
+</footer>
+</body>
+</html>
