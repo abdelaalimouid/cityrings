@@ -92,7 +92,8 @@ def find(words, radius_km):
     matches = places.search(" ".join(words))
     if len(matches) > 1:
         print("Other places with this name: " + " / ".join(map(str, matches[1:4])))
-    return matches[0].lat, matches[0].lon, matches[0]
+    place = places.centred(matches[0])
+    return place.lat, place.lon, place
 
 
 def check(words, ending):
