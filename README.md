@@ -79,14 +79,14 @@ save. It works on a phone too.
 **On your computer**, with [uv](https://docs.astral.sh/uv/getting-started/installation/):
 
 ```
-uvx --from git+https://github.com/abdelaalimouid/cityrings cityrings "Mexico City"
+uvx --from git+https://github.com/abdelaalimouid/cityrings cityrings "Rabat"
 ```
 
 To keep the command, with Python 3.10 or newer:
 
 ```
 pip install git+https://github.com/abdelaalimouid/cityrings
-cityrings "Mexico City"
+cityrings "Rabat"
 ```
 
 The first poster of a region takes longer, because it downloads a few small data files and keeps them.
