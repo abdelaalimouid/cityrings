@@ -46,12 +46,15 @@ def choose(people):
     """Cities people ask for first, then capitals, then by size, none too close together."""
     with zipfile.ZipFile(io.BytesIO(fetch("https://download.geonames.org/export/dump/cities15000.zip"))) as z:
         rows = [line.split("\t") for line in z.read("cities15000.txt").decode("utf8").splitlines()]
-    capitals = {(row[1], row[8]) for row in rows if row[7] == "PPLC"}
+    capitals = {row[8]: (row[1], float(row[4]), float(row[5])) for row in rows if row[7] == "PPLC"}
+    def is_capital(place):  # by position too, because many small towns are called Washington
+        name, lat, lon = capitals.get(place.code, ("", 0, 0))
+        return place.name == name and places.distance_km(place.lat, place.lon, lat, lon) < 10
     everywhere = [place for place, _ in places._rows()]
     with ProcessPoolExecutor(WORKERS) as pool:
         first = list(pool.map(best_match, WANTED.split(";"), chunksize=4))
     chosen, squares = {}, collections.defaultdict(list)
-    for place in first + [p for p in everywhere if (p.name, p.code) in capitals] + [p for p in everywhere if p.population >= people]:
+    for place in first + [p for p in everywhere if is_capital(p)] + [p for p in everywhere if p.population >= people]:
         square = int(place.lat // 0.2), int(place.lon // 0.5)
         near = [p for i in range(-1, 2) for j in range(-3, 4) for p in squares[square[0] + i, square[1] + j]]
         if any(places.distance_km(place.lat, place.lon, p.lat, p.lon) < APART for p in near):
