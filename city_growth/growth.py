@@ -30,16 +30,20 @@ class Growth:
 
     region is the same for the wider area around it. A gap in the satellite record touches the
     whole region, so a year that stands out in a small town only is taken as real building.
+    since is a year chosen by the reader: everything up to it counts as old.
     """
 
-    def __init__(self, years, inside, region=None):
+    def __init__(self, years, inside, region=None, since=None):
         counts = np.bincount(years[inside], minlength=LAST + 1)
         self.total = int(counts[FIRST:].sum())
         self.built = self.total / counts.sum()  # part of the circle that is built up
         self.shares = counts[FIRST:] / max(self.total, 1)  # part of the built-up area, by year
-        self.old_until = FIRST + self._blank_years()
+        self.known_from = FIRST + self._blank_years()  # dates up to here are missing
+        self.old_until = max(self.known_from, since or FIRST)
         self.after = float(self.shares[self.old_until - FIRST + 1:].sum())
         self.spike = self._spike()
+        if self.spike and since and self.spike[0] <= self.old_until:
+            self.spike = None  # a wrong year before the chosen one changes nothing
         if self.spike and region and (not region.spike or region.spike[0] != self.spike[0]):
             self.spike = None
 
@@ -71,7 +75,9 @@ class Growth:
             doubt = "the early years" if year < 1990 else f"dates up to {year}"
             return f"{share:.0%} is dated {year} alone: {doubt} are not reliable here."
         few = "Only " if self.after < OLD_CITY else ""
-        if self.old_until > FIRST:
+        if self.old_until > self.known_from:
+            return f"{few}{self.after:.0%} of the built-up area in this circle is newer than {self.old_until}."
+        if self.known_from > FIRST:
             return f"{few}{self.after:.0%} of the built-up area appeared after {self.old_until}. Earlier dates are missing."
         return f"{few}{self.after:.0%} of the built-up area in this circle appeared after {FIRST}."
 
@@ -81,8 +87,8 @@ class Growth:
             year, share = self.spike
             yield (f"{share:.0%} of the built-up area is dated {year} alone, far more than the years around it. "
                    f"That is most likely a fault in the data, not a building boom. The poster says so.")
-        if self.old_until > FIRST:
-            yield (f"Almost nothing is dated 1986 to {self.old_until}, so the data has a gap here. "
+        if self.known_from > FIRST:
+            yield (f"Almost nothing is dated 1986 to {self.known_from}, so the data has a gap here. "
                    f"The first colour means 'by {self.old_until}', not 'by 1985', and the legend says so.")
         if self.after < OLD_CITY:
             yield (f"Only {self.after:.0%} is later than {self.old_until}, so most of the poster has one colour. "
