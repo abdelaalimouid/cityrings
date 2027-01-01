@@ -17,7 +17,7 @@ header { display: flex; flex-wrap: wrap; align-items: center; justify-content: s
 nav { display: flex; gap: 1.5rem; }
 
 .poster { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(2rem, 5vw, 5.5rem); align-items: start; padding-bottom: 3rem; }
-.stage { display: grid; justify-items: center; gap: 1rem; }
+.stage { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 1rem; }
 #sheet { display: block; max-width: 100%; max-height: max(28rem, calc(100svh - 12.5rem)); width: auto; height: auto; cursor: grab; box-shadow: 0 2px 4px rgb(20 24 31 / .25), 0 1.5rem 3rem rgb(20 24 31 / .3); }
 #sheet:active { cursor: grabbing; }
 #sheet.close { touch-action: none; }
@@ -28,7 +28,8 @@ nav { display: flex; gap: 1.5rem; }
 
 .search { position: relative; margin-top: 1.25rem; }
 label, legend { color: var(--quiet); }
-#city { display: block; width: 100%; height: 1.25em; padding: 0; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; background: none; color: var(--ink); font: 800 clamp(3rem, 6vw, 6rem)/1.2 Figtree, system-ui, sans-serif; letter-spacing: -.025em; }
+#city { display: block; width: 100%; height: 1.25em; padding: 0 2.75rem 0 0; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; background: none; color: var(--ink); font: 800 clamp(3rem, 6vw, 6rem)/1.2 Figtree, system-ui, sans-serif; letter-spacing: -.025em; }
+.search svg { position: absolute; right: 0; bottom: .875rem; color: var(--quiet); pointer-events: none; }
 #city:focus { border-color: var(--mark); outline: 0; }
 #city::selection { background: var(--ink); color: var(--paper); }
 #matches { position: absolute; z-index: 2; inset: 100% 0 auto; max-height: 22rem; overflow: auto; padding: .5rem 0; list-style: none; background: var(--paper); box-shadow: 0 1rem 2rem rgb(20 24 31 / .25); }
@@ -48,7 +49,7 @@ label, legend { color: var(--quiet); }
 #until::-webkit-slider-thumb { appearance: none; width: 1rem; height: 2.75rem; border: 3px solid var(--wall); border-radius: .5rem; background: var(--ink); }
 #until::-moz-range-thumb { box-sizing: border-box; width: 1rem; height: 2.75rem; border: 3px solid var(--wall); border-radius: .5rem; background: var(--ink); }
 
-select, .fields input { height: 2.75rem; padding: 0 .75rem; border: 1.5px solid var(--line); border-radius: .25rem; background: var(--paper); color: var(--ink); font: inherit; font-weight: 550; }
+select, .fields input, #find { height: 2.75rem; padding: 0 .75rem; border: 1.5px solid var(--line); border-radius: .25rem; background: var(--paper); color: var(--ink); font: inherit; font-weight: 550; }
 select { cursor: pointer; }
 .since select { height: 2.25rem; }
 button { padding: .625rem 1.25rem; border: 1.5px solid var(--ink); border-radius: .25rem; background: none; color: var(--ink); font: inherit; font-weight: 650; cursor: pointer; }
@@ -86,6 +87,10 @@ fieldset { padding: 0; border: 0; }
 
 .ranking, .about { padding: 4rem 0 0; }
 .ranking > p { max-width: 62ch; margin: .75rem 0 1.75rem; }
+.find { display: grid; gap: .25rem; max-width: 28rem; }
+.ranking #found { margin: .75rem 0; min-height: 1.5em; }
+.ranking .short li:nth-child(n + 31) { display: none; }
+#more { margin-top: 1.5rem; }
 .ranking ol { columns: 21rem; column-gap: 3rem; padding: 0; list-style-position: inside; }
 .ranking li { break-inside: avoid; display: grid; grid-template-columns: 2.75rem 1fr auto; gap: 0 .5rem; padding: .375rem 0; font-variant-numeric: tabular-nums; }
 .ranking li::before { content: attr(value); color: var(--quiet); }

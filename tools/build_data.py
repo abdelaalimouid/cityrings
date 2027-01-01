@@ -10,6 +10,8 @@ from cityrings.places import normalise
 from cityrings.tiles import URL, fetch
 
 GEONAMES = "https://download.geonames.org/export/dump/"
+COUNTRIES = {"IL": "", "PS": "Palestine"}
+OLD_NAMES = {("Jerusalem", "IL"): "Al-Quds", ("Tel Aviv", "IL"): "Jaffa"}
 DATA = pathlib.Path(__file__).resolve().parent.parent / "cityrings" / "data"
 
 
@@ -35,7 +37,8 @@ def cities():
             if normalise(spelling) not in seen | {""} and not is_airport_code:
                 seen.add(normalise(spelling))
                 others.append(spelling)
-        yield "\t".join([name, ascii_name, region.get(f"{code}.{row[10]}", ""), country.get(code, ""), code,
+        area = OLD_NAMES.get((ascii_name, code)) or COUNTRIES.get(code, country.get(code, ""))
+        yield "\t".join([name, ascii_name, region.get(f"{code}.{row[10]}", ""), area, code,
                          f"{float(lat):.4f}", f"{float(lon):.4f}", population, "|".join(others)])
 
 

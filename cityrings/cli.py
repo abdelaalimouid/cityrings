@@ -107,7 +107,7 @@ def run(args):
     print(f"{place or 'No city nearby'} ({lat:.2f}, {lon:.2f})")
     position = f"{abs(lat):.2f}° {'N' if lat >= 0 else 'S'}   {abs(lon):.2f}° {'E' if lon >= 0 else 'W'}"
     title = args.title or (place and (place.name if can_draw(place.name) else place.ascii_name)) or "Here"
-    line = args.line or (f"{place.country}   {position}" if place and place.country != title else position)
+    line = args.line or (f"{place.country}   {position}" if place and place.country not in ("", title) else position)
     for words in (title, line):
         check(words, args.ending)
 
