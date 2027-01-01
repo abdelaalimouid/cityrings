@@ -9,16 +9,17 @@ import build_site
 
 def city(slug, name, after, **more):
     return dict(dict(slug=slug, list_name=name, name=name, country="Testland", lat=30.67, lon=104.07, radius=10, population=5, old=1985,
-                     after=after, fault=0, note="A note.", water=True, shares=[1 - after, after] + [0] * 29), **more)
+                     after=after, fault=0, note="A note.", shares=[1 - after, after] + [0] * 29), **more)
 
 
-def test_every_city_gets_a_page_that_reads_without_scripts(tmp_path):
+def test_every_city_gets_a_page_that_reads_without_scripts(tmp_path, monkeypatch):
+    monkeypatch.setattr(build_site, "FEATURED", ())  # no downloads
     data, out = tmp_path / "data", tmp_path / "out"
     data.mkdir()
     cities = [city("chengdu", "Chengdu", 0.8), city("odd", 'A "B" <C>', 0.3), city("faulty", "Faulty", 0.9, fault=1986)]
     for c in cities:
         (data / f"{c['slug']}.json").write_text(json.dumps(c), encoding="utf8")
-        Image.fromarray(np.full((960, 960), 4 * 33, "uint8")).save(data / f"{c['slug']}.png")
+        Image.fromarray(np.full((1200, 1200), 8 * 3, "uint8")).convert("RGB").save(data / f"{c['slug']}.webp", lossless=True)
     build_site.main(data, out)
 
     home = (out / "index.html").read_text(encoding="utf8")

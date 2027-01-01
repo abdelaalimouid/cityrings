@@ -87,32 +87,31 @@ def main(data, out):
 
     (out / "maps").mkdir(parents=True, exist_ok=True)
     (out / "previews").mkdir(exist_ok=True)
-    for name in ("app.js", "style.css", "icon.svg"):
+    for name in ("app.js", "poster.js", "streets.js", "style.css", "icon.svg"):
         shutil.copy(ROOT / "site" / name, out)
     shutil.copy(FONT, out)
     shutil.copy(FONT.with_name("Figtree-OFL.txt"), out)
     (out / ".nojekyll").touch()
-    (out / "cities.json").write_text(json.dumps(cities, ensure_ascii=False, separators=(",", ":")), encoding="utf8")
+    light = [{k: c[k] for k in ("slug", "name", "country", "also", "lat", "lon", "radius", "population")} for c in cities]
+    (out / "cities.json").write_text(json.dumps(light, ensure_ascii=False, separators=(",", ":")), encoding="utf8")
     with ProcessPoolExecutor(6) as pool:
         jobs = []
         for city in cities:
             source, target = data / f"{city['slug']}.webp", out / "previews" / f"{city['slug']}.jpg"
             shutil.copy(source, out / "maps")
+            shutil.copy(source.with_suffix(".json"), out / "maps")
             jobs.append(pool.submit(preview, city, source, target))
         for job in jobs:
             job.result()
 
     template = string.Template((ROOT / "site" / "index.html").read_text(encoding="utf8"))
-    style = STYLES["ember"]
-    shared = dict(
-        vars="; ".join(f"--{k}:{style[k]}" for k in ("page", "disc", "water", "old", "ink", "quiet")) + f"; --mark:{style['ramp'][2]}; --scheme:dark",
-        styles=json.dumps(STYLES), sizes=json.dumps(SIZES), repository=REPOSITORY, count=len(cities))
+    shared = dict(styles=json.dumps(STYLES), sizes=json.dumps(SIZES), repository=REPOSITORY, count=f"{len(cities):,}")
 
     def write(path, city, root, **more):
         safe = {k: html.escape(str(v)) for k, v in dict(
             name=city["name"], note=city["note"], old=city["old"], example=city["name"],
             where=f"{'' if city['country'] == city['name'] else city['country'] + ', '}{side(city['lat'], 'N', 'S')}, {side(city['lon'], 'E', 'W')}",
-            alt=f"Map of {city['name']}, coloured by the year each part was first built up. {city['note']}",
+            alt=f"Street map of {city['name']}, coloured by the year each area was first built up. {city['note']}",
             image=f"{SITE}previews/{city['slug']}.jpg", **{k: more.pop(k) for k in ("title", "description", "heading", "url")}).items()}
         embedded = json.dumps(city, ensure_ascii=False).replace("<", "\\u003c")
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -121,11 +120,11 @@ def main(data, out):
     left_out = len(cities) - len(fair)
     home = next(c for c in cities if c["slug"] == HOME)
     write(out / "index.html", home, "./", url=SITE,
-          title="How much of your city is newer than you? City growth maps, 1985 to 2015",
+          title="Cityrings: how much of your city is newer than you?",
           heading="How much of your city is newer than you?",
-          description=f"Type a city and the year you were born, and watch it grow from satellite data. {len(cities)} cities, free posters and videos to save.",
+          description=f"Every street in your city, coloured by the year its area was first built up. {len(cities)} cities, free map posters, wallpapers and videos to save.",
           ranking_title="Which cities grew the most", ranking_start=1,
-          ranking_text=f"The share of today's built-up area, inside the circle on each map, that was first built up after 1985. "
+          ranking_text=f"The share of today's built-up area, within a few kilometres of the centre, that was first built up after 1985. "
                        f"Cities whose early satellite images are missing or faulty are left out ({left_out}).",
           ranking="\n".join(row(c, rank[c["slug"]], "./") for c in fair), ranking_after="")
     for city in cities:
@@ -138,12 +137,12 @@ def main(data, out):
             first, near = 1, fair[:12]
             text = f"{html.escape(name)} is not in this list, because its early satellite images are missing or faulty. These cities grew the most."
         write(out / city["slug"] / "index.html", city, "../", url=f"{SITE}{city['slug']}/",
-              title=f"How {name} grew, 1985 to 2015: animated map and poster", heading=f"How {name} grew from 1985 to 2015",
-              description=f"Watch {name}, {city['country']} spread year by year on an animated satellite map. {city['note']} Save it as a poster or video.",
+              title=f"How {name} grew, 1985 to 2015: street map coloured by year", heading=f"How {name} grew from 1985 to 2015",
+              description=f"Watch {name}, {city['country']} grow street by street. {city['note']} Save it as a free map poster, wallpaper or video.",
               ranking_title=f"How {html.escape(name)} compares", ranking_start=first, ranking_text=text,
               ranking="\n".join(row(c, rank[c["slug"]], "../") for c in near), ranking_after='<p><a href="../#ranking">See all cities</a></p>')
     (out / "404.html").write_text(
-        f'<!doctype html><html lang="en" style="{shared["vars"]}"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+        f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
         f'<title>This city is not here</title><link rel="stylesheet" href="{SITE}style.css"><body><main class="ranking"><h2>This city is not here</h2>'
         f'<p>The address may be spelled another way. <a href="{SITE}">Search all {len(cities)} cities</a>.</p></main></body></html>\n', encoding="utf8")
     pages = [SITE] + [f"{SITE}{c['slug']}/" for c in cities]
