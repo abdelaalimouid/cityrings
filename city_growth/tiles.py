@@ -28,14 +28,17 @@ def cache_dir():
     default = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "city-growth"
     return pathlib.Path(os.environ.get("CITY_GROWTH_CACHE") or default)
 
+AGENT = "map-poster-cli/1.0"  # OpenFreeMap asks every tool to name itself
+
 
 def fetch(url, say=print):
     """Download a file, trying again when the network drops out."""
     # certifi, because the system list of some computers lacks the DLR server's certificate.
     context = ssl.create_default_context(cafile=certifi.where())
+    request = urllib.request.Request(url, headers={"User-Agent": AGENT})
     for wait in (*WAITS, None):
         try:
-            with urllib.request.urlopen(url, timeout=60, context=context) as reply:
+            with urllib.request.urlopen(request, timeout=60, context=context) as reply:
                 body = reply.read()
                 if len(body) != int(reply.headers.get("Content-Length") or len(body)):
                     raise OSError("the download was cut short")
