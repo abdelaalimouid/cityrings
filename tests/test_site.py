@@ -46,3 +46,10 @@ def test_a_request_is_read_as_a_name_and_nothing_else():
     for text in ("", "$(date)\r\nsecond line", "1234", "a" * 200):
         with pytest.raises(SystemExit):
             build_site_data.requested(form.format(text))
+
+
+def test_cities_with_one_name_show_their_region():
+    cities = [city("suzhou", "Suzhou", 0.8, country="China", lat=31.3041, lon=120.5954), city("suzhou-china", "Suzhou", 0.5, country="China", lat=33.6361, lon=116.9789),
+              city("chengdu", "Chengdu", 0.8, country="China")]
+    build_site.add_other_names(cities)
+    assert [c["area"] for c in cities] == ["Jiangsu, China", "Anhui, China", "China"]

@@ -25,15 +25,18 @@ REACH = 1.95  # of the maps, in radii: as in build_site_data.py
 
 
 def add_other_names(cities):
-    """Other spellings people may type, such as Marrakech or 東京."""
+    """Other spellings people may type, such as Marrakech or 東京, and the region of cities that share their name."""
     known = collections.defaultdict(list)
     for place, others in places._rows():
         known[place.ascii_name].append((place, others))
     for city in cities:
-        names = [name for place, others in known[city.pop("list_name")]
-                 if abs(place.lat - city["lat"]) < 0.3 and abs(place.lon - city["lon"]) < 0.3
-                 for name in (place.name, place.ascii_name, *others.split("|"))]
+        here = [(place, others) for place, others in known[city.pop("list_name")]
+                if abs(place.lat - city["lat"]) < 0.3 and abs(place.lon - city["lon"]) < 0.3]
+        names = [name for place, others in here for name in (place.name, place.ascii_name, *others.split("|"))]
         city["also"] = sorted({places.normalise(n): n for n in names if n}.values())
+        city["area"] = city["country"]
+        if here and sum((c["name"], c["country"]) == (city["name"], city["country"]) for c in cities) > 1:
+            city["area"] = f"{here[0][0].region}, {city['country']}"
 
 
 class Card(Sheet):
@@ -77,7 +80,7 @@ def side(value, plus, minus):
 
 def row(city, rank, root):
     return (f'      <li value="{rank}"><a href="{root}{city["slug"]}/">{html.escape(city["name"])} '
-            f'<span>{html.escape(city["country"])}</span></a> {city["after"]:.0%}</li>')
+            f'<span>{html.escape(city["area"])}</span></a> {city["after"]:.0%}</li>')
 
 
 def main(data, out):
@@ -94,7 +97,7 @@ def main(data, out):
     shutil.copy(FONT, out)
     shutil.copy(FONT.with_name("Figtree-OFL.txt"), out)
     (out / ".nojekyll").touch()
-    light = [{k: c[k] for k in ("slug", "name", "country", "also", "lat", "lon", "radius", "population")} for c in cities]
+    light = [{k: c[k] for k in ("slug", "name", "country", "area", "also", "lat", "lon", "radius", "population")} for c in cities]
     (out / "cities.json").write_text(json.dumps(light, ensure_ascii=False, separators=(",", ":")), encoding="utf8")
     with ProcessPoolExecutor(WORKERS) as pool:
         jobs = []
