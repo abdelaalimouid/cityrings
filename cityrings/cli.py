@@ -111,7 +111,7 @@ def run(args):
     for words in (title, line):
         check(words, args.ending)
 
-    around = read_circle(lat, lon, WIDEST, 1000)
+    around = read_circle(lat, lon, WIDEST, 1000, cut=1)
     radius = args.radius or fitting_radius(around[0], WIDEST)
     years, inside = read_circle(lat, lon, radius, SAMPLES)
     growth = Growth(years, inside, region=Growth(*around), since=args.since)
@@ -139,7 +139,7 @@ def run(args):
     else:
         reach = [part * radius for part in sheet.reach()]
         streets = read_streets(lat, lon, *reach)
-        around, _ = read_circle(lat, lon, max(reach), min(SAMPLES, round(max(reach) * 2 / 0.025)))
+        around, _ = read_circle(lat, lon, max(reach), min(SAMPLES, round(max(reach) * 2 / 0.025)), cut=0.25)  # the words cover the lower edge
         scene = Scene(sheet, radius, streets, around)
         for look, path in paths.items():
             words = title, line, growth, radius, args.styles[look]

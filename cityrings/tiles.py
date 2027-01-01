@@ -19,6 +19,11 @@ class DownloadError(Exception):
     pass
 
 
+class ServerDown(DownloadError):
+    """The server with the years does not answer. One wait is enough for a poster, so this is remembered."""
+    now = None
+
+
 @functools.cache
 def existing_tiles():
     with gzip.open(pathlib.Path(__file__).parent / "data" / "tiles.txt.gz", "rt") as f:
@@ -67,8 +72,8 @@ def download(tile, say=print):
             partial.write_bytes(fetch(URL + path.name, say))
         except DownloadError as error:
             if getattr(error.__cause__, "code", None) is None or error.__cause__.code >= 500:
-                raise DownloadError("The server of the German Aerospace Center, which holds the years, does not answer. Try again later.\n"
-                                    f"The website does not need it and has the larger cities: {WEBSITE}\n({error})") from error
+                raise ServerDown("The server of the German Aerospace Center, which holds the years, does not answer. Try again later.\n"
+                                 f"The website does not need it and has the larger cities: {WEBSITE}\n({error})") from error
             raise
         partial.replace(path)
     return path
@@ -97,11 +102,29 @@ def sample_points(lat, lon, radius_km, size):
     return lats, step, radius_km / km_per_degree(lats)[1]
 
 
-def read_circle(lat, lon, radius_km, size, say=print):
+def read_circle(lat, lon, radius_km, size, say=print, cut=0):
     """Sample a circle on an even grid of size x size points.
 
-    Returns the year at each point (0 = not built, 1985 = by 1985) and a mask of the circle.
+    Returns the year at each point (0 = not built, 1985 = by 1985) and a mask of the circle. The years come from the
+    ready maps of the website when the server is down. Cut is the part of the radius that such a map may lack.
     """
+    if not ServerDown.now:
+        try:
+            return _read_tiles(lat, lon, radius_km, size, say)
+        except ServerDown as error:
+            ServerDown.now = error
+            say("The server with the years does not answer. Looking for a ready map on the website, which is slightly coarser ...")
+    from . import ready
+    try:
+        found = ready.read_circle(lat, lon, radius_km, size, say, cut)
+    except DownloadError:
+        found = None
+    if not found:
+        raise ServerDown.now
+    return found
+
+
+def _read_tiles(lat, lon, radius_km, size, say):
     lats, step, half_width = sample_points(lat, lon, radius_km, size)
     west, east = lon - half_width.max(), lon + half_width.max()
 

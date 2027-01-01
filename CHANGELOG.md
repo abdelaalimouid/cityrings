@@ -8,4 +8,5 @@ The first release.
 - Close up, every building is coloured too
 - Eight styles, your own colours, your own words and font, any size
 - PNG, PDF, SVG in layers, animated GIF, and a table of the yearly figures
+- Posters of 1,674 cities even when the server with the years is down
 - A website that makes the same posters, and videos, without installing anything

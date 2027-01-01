@@ -1,5 +1,5 @@
 """Offline tests: the tiles are small made-up ones, so nothing is downloaded."""
-import csv
+import csv, io, json
 from xml.etree import ElementTree
 
 import numpy as np
@@ -263,3 +263,37 @@ def test_when_the_data_server_is_down_the_website_is_named(tmp_path, monkeypatch
     with pytest.raises(tiles.DownloadError) as error:
         tiles.download("0_0", lambda *_: None)
     assert (tiles.WEBSITE in str(error.value)) == helps and not list(tmp_path.iterdir())
+
+
+def test_ready_maps_replace_the_server_when_it_is_down(monkeypatch, tmp_path):
+    from cityrings import ready
+
+    grid = np.zeros((1200, 1200), "uint8")
+    grid[:, :600], grid[:600, 600:] = 1, 21  # west: by 1985, north-east: 2005, south-east: nothing
+    picture = io.BytesIO()
+    Image.fromarray(grid * 8).convert("RGB").save(picture, "WEBP", lossless=True)
+    asked = []
+
+    def website(url, say):
+        asked.append(url)
+        if url.startswith(tiles.URL):
+            raise tiles.DownloadError("no") from OSError("no answer")
+        return picture.getvalue() if url.endswith(".webp") else json.dumps([dict(slug="town", lat=34.0, lon=-6.8, radius=10)]).encode()
+
+    monkeypatch.setenv("CITYRINGS_CACHE", str(tmp_path))
+    monkeypatch.setattr(tiles.ServerDown, "now", None)
+    for module in (tiles, ready):
+        monkeypatch.setattr(module, "fetch", website)
+    ready.cities.cache_clear(), ready.years_of.cache_clear()
+    quiet = lambda *_: None
+    years, inside = tiles.read_circle(34.0, -6.8, 10, 400, quiet)
+    assert [years[100, 100], years[300, 100], years[100, 300], years[300, 300]] == [1985, 1985, 2005, 0]
+    north, east = tiles.km_per_degree(34.0)
+    moved, _ = tiles.read_circle(34.0, -6.8 + 2 / east, 5, 400, quiet)
+    assert (moved[100] == 1985).mean() == pytest.approx(0.3, abs=0.01)  # the border is now 2 km west of the middle
+    assert sum(url.startswith(tiles.URL) for url in asked) == 1  # the wait for the server happens only once
+    with pytest.raises(tiles.ServerDown):
+        tiles.read_circle(34.0, -6.8, 30, 400, quiet)  # larger than the ready map
+    assert tiles.read_circle(34.0, -6.8, 30, 400, quiet, cut=1)[0].any()
+    with pytest.raises(tiles.ServerDown):
+        tiles.read_circle(10.0, 10.0, 5, 400, quiet)  # no city there
