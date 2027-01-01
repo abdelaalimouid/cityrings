@@ -353,7 +353,7 @@ function suggest() {
     const item = document.createElement("li"), country = document.createElement("span");
     item.id = `match${i}`;
     item.role = "option";
-    country.textContent = c.country;
+    country.textContent = c.area;
     item.append(c.name, country);
     item.addEventListener("pointerdown", event => { event.preventDefault(); choose(c); });
     return item;
