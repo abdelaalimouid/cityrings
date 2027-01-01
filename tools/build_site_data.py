@@ -1,11 +1,11 @@
 """Prepare the city files for the website: python tools/build_site_data.py <folder> [number of cities]
 
-Each city becomes a small grey PNG. A pixel holds 4 * (years after 1984, or 0 if never built up,
-plus 32 where there is water), so a browser can draw any year in any style without a server.
-It can be stopped and started again: finished cities are skipped.
+Each city becomes a small grey picture of 8 * (years after 1984, or 0 if never built up) and a file
+with its figures. The browser adds the streets itself. It can be stopped and started again: finished
+cities are skipped.
 """
 import collections, io, json, pathlib, sys, zipfile
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 from PIL import Image
@@ -14,9 +14,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from cityrings import places
 from cityrings.growth import Growth, fitting_radius
 from cityrings.tiles import download, existing_tiles, fetch, km_per_degree, read_circle, tiles_for
-from cityrings.water import read_water
+from cityrings.poster import Scene
 
-SIZE, WIDEST, PER_COUNTRY = 960, 16, 14
+SIZE, REACH, WIDEST, PER_COUNTRY = 1200, 1.95, 12, 14  # REACH as in site/app.js
 CENTRES = {"Dubai": (25.17, 55.24), "Casablanca": (33.55, -7.58), "Singapore": (1.33, 103.82)}  # better views
 WANTED = """Casablanca;Rabat;Marrakech;Fes;Tangier;Agadir;Meknes;Oujda;Tetouan, Morocco;Kenitra;Nador;Chengdu;Dubai;Hanoi;
 Las Vegas;Bengaluru;Shenzhen;Austin;Phoenix;Atlanta;Houston;Dallas;Denver;Seattle;San Francisco;Los Angeles;San Diego;
@@ -65,7 +65,7 @@ def choose(limit):
 
 def tiles_of(place):
     north, east = km_per_degree(place.lat)
-    dy, dx = WIDEST / north, WIDEST * 1.01 / east
+    dy, dx = WIDEST * REACH / north, WIDEST * REACH * 1.01 / east
     return [t for t, _ in tiles_for(place.lon - dx, place.lat - dy, place.lon + dx, place.lat + dy) if t in existing_tiles()]
 
 
@@ -73,18 +73,16 @@ def make(slug, place, folder):
     quiet = lambda *_: None
     around = read_circle(place.lat, place.lon, WIDEST, 1000, quiet)
     radius = fitting_radius(around[0], WIDEST)
-    years, inside = read_circle(place.lat, place.lon, radius, SIZE, quiet)
-    water = read_water(place.lat, place.lon, radius, SIZE, quiet)
     growth = Growth(*read_circle(place.lat, place.lon, radius, 4160, quiet), region=Growth(*around))
-    if water is None or growth.built < 0.03:
-        return f"skipped {slug}: " + ("no water map" if water is None else "almost nothing built up")
-    values = np.where(years > 0, years.astype(int) - 1984, 0) + 32 * water
-    values[~inside] = 0
-    Image.fromarray((values * 4).astype("uint8")).save(folder / f"{slug}.png", optimize=True)
+    if growth.built < 0.03:
+        return f"skipped {slug}: almost nothing built up"
+    years, _ = read_circle(place.lat, place.lon, radius * REACH, SIZE, quiet)
+    calm = Scene._calm(np.where(years > 0, years.astype(int) - 1984, 0).astype("uint8"), 3)
+    Image.fromarray(calm * 8).convert("RGB").save(folder / f"{slug}.webp", lossless=True, quality=100, method=5)
     (folder / f"{slug}.json").write_text(json.dumps(dict(
         slug=slug, list_name=place.ascii_name, name=place.name, country=place.country, lat=round(place.lat, 4), lon=round(place.lon, 4), radius=radius,
         population=place.population, old=growth.old_until, after=round(growth.after, 4), fault=growth.spike[0] if growth.spike else 0,
-        note=growth.headline(), water=bool(water.any()), shares=[round(float(share), 4) for share in growth.shares]), ensure_ascii=False), encoding="utf8")
+        note=growth.headline(radius), shares=[round(float(share), 4) for share in growth.shares]), ensure_ascii=False), encoding="utf8")
     return f"made {slug}"
 
 
@@ -94,13 +92,11 @@ if __name__ == "__main__":
     chosen = choose(int(sys.argv[2]) if len(sys.argv) > 2 else 300)
     todo = {slug: p for slug, p in chosen.items() if not (folder / f"{slug}.json").exists()}
     print(len(chosen), "cities,", len(todo), "to make", flush=True)
-    with ThreadPoolExecutor(3) as water, ProcessPoolExecutor(4) as makers:
-        wet = {slug: water.submit(read_water, p.lat, p.lon, WIDEST, 50, lambda *_: None) for slug, p in todo.items()}
+    with ProcessPoolExecutor(4) as makers:
         jobs = []
         for slug, place in todo.items():
             for tile in tiles_of(place):  # one at a time: the server limits how fast we may ask
                 download(tile, lambda *_: None)
-            wet[slug].result()
             jobs.append(makers.submit(make, slug, place, folder))
         for job in jobs:
             print(job.result(), flush=True)
