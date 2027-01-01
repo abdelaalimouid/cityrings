@@ -3,11 +3,11 @@ description: An error, a wrong map or a poster that looks bad
 body:
   - type: textarea
     id: what
-    attributes: { label: What happened?, description: "A picture of the poster helps most." }
+    attributes: { label: "What happened?", description: "A picture of the poster helps most." }
     validations: { required: true }
   - type: textarea
     id: how
-    attributes: { label: How can we see it too?, description: "The full command with its output, or the address of the page.", render: text }
+    attributes: { label: "How can we see it too?", description: "The full command with its output, or the address of the page.", render: text }
     validations: { required: true }
   - type: input
     id: where
