@@ -8,7 +8,7 @@ import build_site
 
 
 def city(slug, name, after, **more):
-    return dict(dict(slug=slug, name=name, country="Testland", lat=30.67, lon=104.07, radius=10, population=5, old=1985,
+    return dict(dict(slug=slug, list_name=name, name=name, country="Testland", lat=30.67, lon=104.07, radius=10, population=5, old=1985,
                      after=after, fault=0, note="A note.", water=True, shares=[1 - after, after] + [0] * 29), **more)
 
 
@@ -32,4 +32,5 @@ def test_every_city_gets_a_page_that_reads_without_scripts(tmp_path):
         assert not re.search(r"\$\{?\w", page) and "A note." in page
         assert json.loads(re.search(r'id="first">(.*?)</script>', page)[1])["slug"] == c["slug"]
         assert Image.open(out / "previews" / f"{c['slug']}.jpg").size == (1200, 630)
+    assert "Search all 3 cities" in (out / "404.html").read_text(encoding="utf8")
     assert (out / "sitemap.xml").read_text().count("<loc>") == 4

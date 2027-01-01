@@ -23,10 +23,9 @@ def add_other_names(cities):
     """Other spellings people may type, such as Marrakech or 東京."""
     known = collections.defaultdict(list)
     for place, others in places._rows():
-        known[places.normalise(place.ascii_name).replace(" ", "-")].append((place, others))
+        known[place.ascii_name].append((place, others))
     for city in cities:
-        country = "-" + places.normalise(city["country"]).replace(" ", "-")
-        names = [name for place, others in known[city["slug"]] + known[city["slug"].removesuffix(country)]
+        names = [name for place, others in known[city.pop("list_name")]
                  if abs(place.lat - city["lat"]) < 0.3 and abs(place.lon - city["lon"]) < 0.3
                  for name in (place.name, place.ascii_name, *others.split("|"))]
         city["also"] = sorted({places.normalise(n): n for n in names if n}.values())
@@ -126,6 +125,10 @@ def main(data, out):
               description=f"Watch {name}, {city['country']} spread year by year on an animated satellite map. {city['note']} Save it as a poster or video.",
               ranking_title=f"How {html.escape(name)} compares", ranking_start=first, ranking_text=text,
               ranking="\n".join(row(c, rank[c["slug"]], "../") for c in near), ranking_after='<p><a href="../#ranking">See all cities</a></p>')
+    (out / "404.html").write_text(
+        f'<!doctype html><html lang="en" style="{shared["vars"]}"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+        f'<title>This city is not here</title><link rel="stylesheet" href="{SITE}style.css"><body><main class="ranking"><h2>This city is not here</h2>'
+        f'<p>The address may be spelled another way. <a href="{SITE}">Search all {len(cities)} cities</a>.</p></main></body></html>\n', encoding="utf8")
     pages = [SITE] + [f"{SITE}{c['slug']}/" for c in cities]
     (out / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                      + "".join(f"<url><loc>{p}</loc></url>\n" for p in pages) + "</urlset>\n")
