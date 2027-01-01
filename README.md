@@ -1,99 +1,160 @@
-# cityrings
+<p align="center"><a href="https://abdelaalimouid.github.io/cityrings/"><img src="docs/banner.jpg" alt="Cityrings: a street map of Chengdu, blue in the old centre and turning red, orange and yellow towards the newest streets"></a></p>
 
-**How much of your city is newer than you?** Type a city, pick the year you were born, and watch it grow from satellite
-data. Save it as an animation, a poster, or a drawing in layers.
+<p align="center">
+  <b>Map posters that show how your city grew.</b><br>
+  Every street is coloured by the year its area was first built up. Any place on Earth, free, no account, no API key.
+</p>
 
-![Chengdu, Dubai and Hanoi growing from 1985 to 2015](docs/growth.gif)
+<p align="center">
+  <a href="https://abdelaalimouid.github.io/cityrings/"><b>Make yours in the browser</b></a> &nbsp;|&nbsp;
+  <a href="#quick-start">Command line</a> &nbsp;|&nbsp;
+  <a href="#gallery">Gallery</a> &nbsp;|&nbsp;
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
-Each colour is the year in which satellites first saw a place as built up. It works for any place on Earth, needs no
-account or API key, and finds 70,000 cities by name.
+<p align="center">
+  <a href="https://github.com/abdelaalimouid/cityrings/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/abdelaalimouid/cityrings/actions/workflows/test.yml/badge.svg"></a>
+  <img alt="Python 3.10 or newer" src="https://img.shields.io/badge/python-3.10%2B-4d6a96">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-ef4f3c"></a>
+</p>
 
-**[Try it in your browser](https://abdelaalimouid.github.io/cityrings/)**, or make print-size posters on your computer:
+## Why this map
+
+A street map of your city looks the same for everybody who lives there. This one has a question in it: **how much of
+your city is newer than you?**
+
+Type a city and the year you were born. Streets that were already there turn grey. Everything that came later glows.
+You see the suburb that was fields when you were at school, the coast that did not exist, the road you moved to.
+
+<p align="center"><img src="docs/growth.gif" width="420" alt="Chengdu growing street by street from 1985 to 2015"></p>
+
+- **It tells a story.** A poster, an animation or a video of 30 years of growth, measured from satellite images.
+- **It is personal.** Your year, your words, your colours, a ring around your home.
+- **It goes down to the house.** Zoom in and each building has its own colour.
+- **It is honest.** When the satellite data has a gap or a fault, the poster says so.
+
+## Gallery
+
+<table>
+  <tr>
+    <td><img src="docs/examples/dubai.jpg" alt="Palm Jumeirah and Dubai Marina, style paper"></td>
+    <td><img src="docs/examples/las-vegas.jpg" alt="Las Vegas, style blueprint"></td>
+    <td><img src="docs/examples/casablanca.jpg" alt="Casablanca after 1994, style terracotta"></td>
+    <td><img src="docs/examples/shenzhen.jpg" alt="Shenzhen, style aurora"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/examples/istanbul.jpg" alt="Istanbul, style candy"></td>
+    <td><img src="docs/examples/seville.jpg" alt="Seville with a ring where a couple met, style forest"></td>
+    <td><img src="docs/examples/paris.jpg" alt="The centre of Paris with every building, style noir"></td>
+    <td><img src="docs/examples/cairo.jpg" alt="Cairo in the user's own colours"></td>
+  </tr>
+</table>
+
+<details>
+<summary>The commands behind these eight posters</summary>
 
 ```
-uvx --from git+https://github.com/abdelaalimouid/cityrings cityrings Casablanca
+cityrings 25.1230,55.1542 --radius 3.5 --title Dubai --style paper
+cityrings Las Vegas --style blueprint
+cityrings Casablanca --since 1994 --style terracotta
+cityrings Shenzhen --style aurora
+cityrings Istanbul --style candy
+cityrings Seville --radius 5 --line "Where we met" --mark 37.3772,-5.9869 --style forest
+cityrings 48.8606,2.3376 --radius 2.5 --title Paris --style noir
+cityrings Cairo --colors "#1b1030,#6a4c93,#ff6b6b,#ffe66d"
+```
+</details>
+
+All eight styles, with `cityrings Marrakech --style all`:
+
+![Marrakech in the styles ember, paper, noir, blueprint, aurora, terracotta, forest and candy](docs/styles.jpg)
+
+## Quick start
+
+**In the browser.** [Open the website](https://abdelaalimouid.github.io/cityrings/), type a city, drag and zoom, and
+save. It works on a phone too.
+
+**On your computer**, with [uv](https://docs.astral.sh/uv/getting-started/installation/):
+
+```
+uvx --from git+https://github.com/abdelaalimouid/cityrings cityrings "Mexico City"
 ```
 
-![The five styles: night, paper, aurora, blueprint and wood](docs/styles.jpg)
-
-## Install
-
-The line above needs only [uv](https://docs.astral.sh/uv/getting-started/installation/). To keep the command, with
-Python 3.10 or newer:
+To keep the command, with Python 3.10 or newer:
 
 ```
 pip install git+https://github.com/abdelaalimouid/cityrings
+cityrings "Mexico City"
 ```
+
+The first poster of a region takes longer, because it downloads a few small data files and keeps them.
 
 ## What people make with it
 
 | | |
 |---|---|
-| **A personal gift.** Everything from before a birth, a wedding or a move turns grey, and a ring marks the home | `cityrings Tangier --since 1995 --mark 35.7595 -5.834 --title "Our Tangier"` |
-| **A short film of a city** for a talk, a lesson or a post | `cityrings Hanoi --animate` |
-| **A wall print**, as a PDF at A3 | `cityrings Chengdu --size a3 -o chengdu.pdf` |
-| **A wallpaper** for a phone or a desktop | `cityrings Istanbul --size phone --style blueprint` |
+| **A gift.** The city as it was when they were born, met or moved in | `cityrings Tangier --since 1995 --mark 35.7595,-5.834 --title "Our Tangier"` |
+| **A wall print** at A3, or at any size you need | `cityrings Chengdu --size a3 -o chengdu.pdf` |
+| **A wallpaper** for a phone or a computer | `cityrings Istanbul --size phone --style aurora` |
+| **A short film** for a talk, a lesson or a post | `cityrings Hanoi --animate` |
+| **A neighbourhood**, house by house | `cityrings 48.8575,2.3590 --radius 2 --title "Le Marais"` |
 | **Laser cutting, screen printing, plotting.** An SVG with one layer for each five years | `cityrings Fes -o fes.svg` |
-| **Lessons and reports.** Built-up area in km² for every year, as a table | `cityrings Nairobi -o nairobi.csv` |
+| **Lessons and reports.** Built-up area in km² for every year | `cityrings Nairobi -o nairobi.csv` |
 
-![Dubai as a desktop wallpaper, with a skyline of bars: the taller the bar, the more was built that year](docs/desktop.jpg)
-
-## Use
-
-```
-cityrings Fes                                    a poster
-cityrings Paris, Texas --style wood              a city with a common name, in another style
-cityrings 25.17 55.24                            a latitude and a longitude
-cityrings Agadir --colors "#f7f7f2,#8ecae6,#023047"
-```
+## Options
 
 | Option | Meaning |
 |---|---|
 | `--since YEAR` | Show what is newer than this year, 1986 to 2010 |
-| `--mark LAT LON` | Put a ring around a place, and say when it was first built up |
-| `--style` | `night` (default), `paper`, `blueprint`, `wood` or `aurora` |
+| `--mark LAT,LON` | Put a ring around a place, and say when it was first built up |
+| `--radius KM` | From the centre to the side, 2 to 40. Left out, it fits the city. At 5 or less, buildings appear |
+| `--style NAME` | `ember`, `paper`, `noir`, `blueprint`, `aurora`, `terracotta`, `forest`, `candy`, or `all` |
 | `--colors LIST` | Your own colours: the background, then two or more for the years, oldest first |
-| `--size` | `poster` 2400 x 3200 (default), `a3` 3508 x 4961, `phone` 1440 x 3120 or `desktop` 3840 x 2160 |
-| `--title TEXT` | Title on the poster |
-| `--radius KM` | Radius of the circle, 2 to 60. Left out, it fits the city, 16 at most |
+| `--size SIZE` | `poster`, `a3`, `square`, `phone`, `desktop`, or pixels such as `5400x7200` |
+| `--title TEXT`, `--line TEXT` | Your own words |
+| `--font FILE` | Another font, such as [Noto](https://fonts.google.com/noto) for Japanese, Arabic or Hindi letters |
 | `--animate` | Make a GIF |
-| `--output FILE` | `.png`, `.pdf`, `.svg`, `.gif` or `.csv` file to write |
+| `--output FILE` | `.png`, `.pdf`, `.svg`, `.gif` or `.csv` |
 
-The bars above the years are a skyline of the city's growth: the taller the bar, the more was first built up that year.
+Places can be a name (`Paris, Texas` if it is a common one) or a latitude and a longitude.
 
-The first poster of a region downloads 1 to 4 data files of a few MB each and keeps them in `~/.cache/cityrings`.
-Set `CITYRINGS_CACHE` to keep them elsewhere. If the city sits badly in the circle, give coordinates to move the
-centre. More pictures are in [docs/examples](docs/examples).
+## Is it the right tool for you?
 
-## What the data can and cannot show
+Choose Cityrings if you want to see **when** a place was built. If you want a classic street map, two good projects do
+that: [maptoposter](https://github.com/originalankur/maptoposter), a Python script with many themes, and
+[Terraink](https://github.com/yousifamanuel/terraink), a web editor with many layouts, markers and GPX routes.
 
-The years come from satellite images taken from 1985 to 2015, in pixels about 30 m wide. The tool warns you about the
-weak points, and the poster stays honest about them:
+## What the years can and cannot tell you
 
-- **Old cities look flat.** Everything built by 1985 has one colour. Only 6% of Paris is later.
-- **Rebuilt areas keep their first colour.** The year is when land was first built up, not the age of the building there now.
-- **Some places have a gap.** Nothing in Kinshasa is dated 1986 to 2001. The legend then says "by 2001", not "by 1985".
-- **Some places have a faulty year.** 34% of Singapore is dated 1986 alone. The poster says the early years are not reliable.
-- **It ends in 2015.**
+They come from satellite images of 1985 to 2015, in squares about 30 m wide.
 
-The percentage is the share of the built-up area inside the circle, so it changes with the radius and the centre.
+- **The year belongs to the land, not to the house.** A tower on the site of an old factory has the factory's year, and a
+  street has the year of the area around it.
+- **Old cities are mostly one colour.** Everything built by 1985 looks the same. Only 2% of central Paris is later.
+- **Some places have a gap or a fault.** Nothing in Kinshasa is dated 1986 to 2001, and 34% of Singapore is dated 1986
+  alone. The tool notices this and says it on the poster.
+- **The streets are today's**, and the years end in 2015. What was built since then has the colour of empty land.
 
-## Work on it
+The percentage is a share of the built-up area on the map, so it changes when you move or zoom.
 
-```
-uv run pytest -n auto                                       run the tests, which need no network
-uv run tools/build_site_data.py site-data 320               prepare the cities for the website
-uv run tools/build_site.py site-data site-built             build the website
-```
+## Your city is missing on the website?
 
-To ask for a city on the website, [open an issue](https://github.com/abdelaalimouid/cityrings/issues/new?template=city.yml).
+The command works everywhere. For the website, [ask for your town](https://github.com/abdelaalimouid/cityrings/issues/new?template=city.yml):
+once the request is accepted, its page appears by itself.
+
+## Contributing
+
+Posters, styles, bug reports and code are all welcome. [CONTRIBUTING.md](CONTRIBUTING.md) shows how to add
+a style in one line and what each file does. If you use the maps in research, see [CITATION.cff](CITATION.cff).
 
 ## Credits
 
 - Years: [World Settlement Footprint Evolution](https://download.geoservice.dlr.de/WSF_EVO/), German Aerospace Center
-  (DLR), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Recoloured and cropped here. Keep the credit line on the poster.
-- Water: [Global Surface Water](https://global-surface-water.appspot.com/), EC JRC/Google
+  (DLR), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), recoloured and cropped here
+- Streets, buildings, water and parks: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
+  © [OpenMapTiles](https://openmaptiles.org/), served by [OpenFreeMap](https://openfreemap.org/)
 - City names: [GeoNames](https://www.geonames.org), CC BY 4.0
 - Font: [Figtree](https://github.com/erikdkennedy/figtree), SIL Open Font License
 
+**Your posters are yours to use, sell and print. Keep the credit line on them**, because the map data requires it.
 The code is under the [MIT License](LICENSE).
