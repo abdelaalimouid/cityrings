@@ -1,6 +1,7 @@
 # city-growth
 
-**Type a city and watch it grow, year by year, from satellite data.** Save it as an animation or a poster.
+**How much of your city is newer than you?** Type a city, pick the year you were born, and watch it grow from satellite
+data. Save it as an animation, a poster, or a drawing in layers.
 
 ![Chengdu, Dubai and Hanoi growing from 1985 to 2015](docs/growth.gif)
 
@@ -24,29 +25,45 @@ Python 3.10 or newer:
 pip install git+https://github.com/abdelaalimouid/city-growth
 ```
 
+## What people make with it
+
+| | |
+|---|---|
+| **A personal gift.** Everything from before a birth, a wedding or a move turns grey, and a ring marks the home | `city-growth Tangier --since 1995 --mark 35.7595 -5.834 --title "Our Tangier"` |
+| **A short film of a city** for a talk, a lesson or a post | `city-growth Hanoi --animate` |
+| **A wall print**, as a PDF at A3 | `city-growth Chengdu --size a3 -o chengdu.pdf` |
+| **A wallpaper** for a phone or a desktop | `city-growth Istanbul --size phone --style blueprint` |
+| **Laser cutting, screen printing, plotting.** An SVG with one layer for each five years | `city-growth Fes -o fes.svg` |
+| **Lessons and reports.** Built-up area in km² for every year, as a table | `city-growth Nairobi -o nairobi.csv` |
+
+![Dubai as a desktop wallpaper, with a skyline of bars: the taller the bar, the more was built that year](docs/desktop.jpg)
+
 ## Use
 
 ```
 city-growth Fes                                    a poster
-city-growth Hanoi --animate                        a GIF that grows year by year
 city-growth Paris, Texas --style wood              a city with a common name, in another style
 city-growth 25.17 55.24                            a latitude and a longitude
-city-growth 30.146 31.30 --title "North Cairo" --radius 16
+city-growth Agadir --colors "#f7f7f2,#8ecae6,#023047"
 ```
 
 | Option | Meaning |
 |---|---|
+| `--since YEAR` | Show what is newer than this year, 1986 to 2010 |
+| `--mark LAT LON` | Put a ring around a place, and say when it was first built up |
 | `--style` | `night` (default), `paper`, `blueprint`, `wood` or `aurora` |
-| `--animate` | Make a GIF of 720 x 960 pixels instead of a poster |
-| `--radius KM` | Radius of the circle, 2 to 60. Left out, it fits the city, 16 at most |
+| `--colors LIST` | Your own colours: the background, then two or more for the years, oldest first |
+| `--size` | `poster` 2400 x 3200 (default), `a3` 3508 x 4961, `phone` 1440 x 3120 or `desktop` 3840 x 2160 |
 | `--title TEXT` | Title on the poster |
-| `--output FILE` | `.png` or `.gif` file to write |
+| `--radius KM` | Radius of the circle, 2 to 60. Left out, it fits the city, 16 at most |
+| `--animate` | Make a GIF |
+| `--output FILE` | `.png`, `.pdf`, `.svg`, `.gif` or `.csv` file to write |
 
-Posters are 2400 x 3200 pixels, which prints well at 20 x 27 cm. The first poster of a region downloads 1 to 4 data
-files of a few MB each and keeps them in `~/.cache/city-growth`. Set `CITY_GROWTH_CACHE` to keep them elsewhere.
+The bars above the years are a skyline of the city's growth: the taller the bar, the more was first built up that year.
 
-If the city sits badly in the circle, give coordinates to move the centre. More pictures are in
-[docs/examples](docs/examples).
+The first poster of a region downloads 1 to 4 data files of a few MB each and keeps them in `~/.cache/city-growth`.
+Set `CITY_GROWTH_CACHE` to keep them elsewhere. If the city sits badly in the circle, give coordinates to move the
+centre. More pictures are in [docs/examples](docs/examples).
 
 ## What the data can and cannot show
 
