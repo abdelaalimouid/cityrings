@@ -1,4 +1,4 @@
-# city-growth
+# cityrings
 
 **How much of your city is newer than you?** Type a city, pick the year you were born, and watch it grow from satellite
 data. Save it as an animation, a poster, or a drawing in layers.
@@ -8,10 +8,10 @@ data. Save it as an animation, a poster, or a drawing in layers.
 Each colour is the year in which satellites first saw a place as built up. It works for any place on Earth, needs no
 account or API key, and finds 70,000 cities by name.
 
-**[Try it in your browser](https://abdelaalimouid.github.io/city-growth/)**, or make print-size posters on your computer:
+**[Try it in your browser](https://abdelaalimouid.github.io/cityrings/)**, or make print-size posters on your computer:
 
 ```
-uvx --from git+https://github.com/abdelaalimouid/city-growth city-growth Casablanca
+uvx --from git+https://github.com/abdelaalimouid/cityrings cityrings Casablanca
 ```
 
 ![The five styles: night, paper, aurora, blueprint and wood](docs/styles.jpg)
@@ -22,29 +22,29 @@ The line above needs only [uv](https://docs.astral.sh/uv/getting-started/install
 Python 3.10 or newer:
 
 ```
-pip install git+https://github.com/abdelaalimouid/city-growth
+pip install git+https://github.com/abdelaalimouid/cityrings
 ```
 
 ## What people make with it
 
 | | |
 |---|---|
-| **A personal gift.** Everything from before a birth, a wedding or a move turns grey, and a ring marks the home | `city-growth Tangier --since 1995 --mark 35.7595 -5.834 --title "Our Tangier"` |
-| **A short film of a city** for a talk, a lesson or a post | `city-growth Hanoi --animate` |
-| **A wall print**, as a PDF at A3 | `city-growth Chengdu --size a3 -o chengdu.pdf` |
-| **A wallpaper** for a phone or a desktop | `city-growth Istanbul --size phone --style blueprint` |
-| **Laser cutting, screen printing, plotting.** An SVG with one layer for each five years | `city-growth Fes -o fes.svg` |
-| **Lessons and reports.** Built-up area in km² for every year, as a table | `city-growth Nairobi -o nairobi.csv` |
+| **A personal gift.** Everything from before a birth, a wedding or a move turns grey, and a ring marks the home | `cityrings Tangier --since 1995 --mark 35.7595 -5.834 --title "Our Tangier"` |
+| **A short film of a city** for a talk, a lesson or a post | `cityrings Hanoi --animate` |
+| **A wall print**, as a PDF at A3 | `cityrings Chengdu --size a3 -o chengdu.pdf` |
+| **A wallpaper** for a phone or a desktop | `cityrings Istanbul --size phone --style blueprint` |
+| **Laser cutting, screen printing, plotting.** An SVG with one layer for each five years | `cityrings Fes -o fes.svg` |
+| **Lessons and reports.** Built-up area in km² for every year, as a table | `cityrings Nairobi -o nairobi.csv` |
 
 ![Dubai as a desktop wallpaper, with a skyline of bars: the taller the bar, the more was built that year](docs/desktop.jpg)
 
 ## Use
 
 ```
-city-growth Fes                                    a poster
-city-growth Paris, Texas --style wood              a city with a common name, in another style
-city-growth 25.17 55.24                            a latitude and a longitude
-city-growth Agadir --colors "#f7f7f2,#8ecae6,#023047"
+cityrings Fes                                    a poster
+cityrings Paris, Texas --style wood              a city with a common name, in another style
+cityrings 25.17 55.24                            a latitude and a longitude
+cityrings Agadir --colors "#f7f7f2,#8ecae6,#023047"
 ```
 
 | Option | Meaning |
@@ -61,8 +61,8 @@ city-growth Agadir --colors "#f7f7f2,#8ecae6,#023047"
 
 The bars above the years are a skyline of the city's growth: the taller the bar, the more was first built up that year.
 
-The first poster of a region downloads 1 to 4 data files of a few MB each and keeps them in `~/.cache/city-growth`.
-Set `CITY_GROWTH_CACHE` to keep them elsewhere. If the city sits badly in the circle, give coordinates to move the
+The first poster of a region downloads 1 to 4 data files of a few MB each and keeps them in `~/.cache/cityrings`.
+Set `CITYRINGS_CACHE` to keep them elsewhere. If the city sits badly in the circle, give coordinates to move the
 centre. More pictures are in [docs/examples](docs/examples).
 
 ## What the data can and cannot show
@@ -86,7 +86,7 @@ uv run tools/build_site_data.py site-data 320               prepare the cities f
 uv run tools/build_site.py site-data site-built             build the website
 ```
 
-To ask for a city on the website, [open an issue](https://github.com/abdelaalimouid/city-growth/issues/new?template=city.yml).
+To ask for a city on the website, [open an issue](https://github.com/abdelaalimouid/cityrings/issues/new?template=city.yml).
 
 ## Credits
 

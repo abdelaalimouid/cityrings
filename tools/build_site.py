@@ -11,11 +11,11 @@ from PIL import Image, ImageDraw
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from city_growth import places
-from city_growth.poster import FONT, SIZES, STYLES, colours, font
+from cityrings import places
+from cityrings.poster import FONT, SIZES, STYLES, colours, font
 
-SITE = "https://abdelaalimouid.github.io/city-growth/"
-REPOSITORY = "https://github.com/abdelaalimouid/city-growth"
+SITE = "https://abdelaalimouid.github.io/cityrings/"
+REPOSITORY = "https://github.com/abdelaalimouid/cityrings"
 HOME = "chengdu"
 
 

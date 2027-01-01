@@ -25,8 +25,8 @@ def existing_tiles():
 
 
 def cache_dir():
-    default = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "city-growth"
-    return pathlib.Path(os.environ.get("CITY_GROWTH_CACHE") or default)
+    default = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "cityrings"
+    return pathlib.Path(os.environ.get("CITYRINGS_CACHE") or default)
 
 AGENT = "map-poster-cli/1.0"  # OpenFreeMap asks every tool to name itself
 
