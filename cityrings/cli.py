@@ -12,6 +12,7 @@ from .streets import read_streets
 from .tiles import DownloadError, km_per_degree, read_circle
 
 WIDEST = 12  # km, the largest radius chosen without being asked
+LARGEST = 40_000_000  # pixels in a picture, which takes about 1.5 GB of memory to draw
 SAMPLES = 4160  # points along each side of the square in which growth is measured
 NUMBER = r"[-+]?\d+(?:\.\d+)?"
 ENDINGS = (".png", ".pdf", ".svg", ".gif", ".csv")
@@ -21,8 +22,9 @@ def size(text):
     if text in SIZES:
         return SIZES[text]
     sides = re.fullmatch(r"(\d+)[x×](\d+)", text.lower())
-    if not sides or min(map(int, sides.groups())) < 600:
-        raise argparse.ArgumentTypeError(f"give {', '.join(SIZES)}, or a width and a height in pixels, as in 5400x7200: at least 600 each")
+    if not sides or min(map(int, sides.groups())) < 600 or int(sides[1]) * int(sides[2]) > LARGEST:
+        raise argparse.ArgumentTypeError(f"give {', '.join(SIZES)}, or a width and a height in pixels, as in 5400x7200: at least 600 each, and "
+                                         f"{LARGEST // 1_000_000} million pixels together. An .svg file prints at any size")
     return int(sides[1]), int(sides[2])
 
 

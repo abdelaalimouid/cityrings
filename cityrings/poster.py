@@ -97,14 +97,12 @@ class Sheet:
 
     def veil(self, size):
         """How much of the page colour lies over the map, so that the words can be read: 0 to 255."""
-        across, down = (np.linspace(0, side, pixels) for side, pixels in zip((self.width, self.height), size))
         ease = lambda t: (lambda t: t * t * (3 - 2 * t))(np.clip(t, 0, 1))
         if self.wide:
-            part = np.broadcast_to(ease((2150 - across) / 1100) * 0.97, size[::-1])
+            part = ease((2150 - np.linspace(0, self.width, size[0])) / 1100)[None, :]
         else:
-            start = 1990 + self.down
-            part = np.broadcast_to((ease((down - start) / 430) * 0.97)[:, None], size[::-1])
-        return Image.fromarray((part * 255).astype("uint8"))
+            part = ease((np.linspace(0, self.height, size[1]) - 1990 - self.down) / 430)[:, None]
+        return Image.fromarray((part * 0.97 * 255).astype("uint8")).resize(size)
 
     def words_and_boxes(self, style, growth, title, subtitle, radius_km, until=2015):
         """The words and the skyline: ("text", x, y, words, size, weight, colour, anchor) and ("box", x0, y0, x1, y1, colour)."""
@@ -240,11 +238,16 @@ def draw(scene, title, subtitle, growth, radius_km, style, mark=None, animated=F
         """Built-up land, faintly in the colour of its year."""
         half = round(scene.span * unit)
         x, y = (round(c * unit) for c in sheet.centre)
-        cells = len(scene.ground)
-        box = [(edge - c + half) / (2 * half) * cells for edge, c in ((0, x), (0, y), (big[0], x), (big[1], y))]
-        code = np.asarray(Image.fromarray(scene.ground).resize(big, Image.NEAREST, box=box))
-        mask = Image.fromarray((np.isin(code, codes) * 43).astype("uint8"))
-        canvas.paste(Image.fromarray(np.array(table, "uint8")[code]), (0, 0), mask)
+        cells, ground = len(scene.ground), Image.fromarray(scene.ground)
+        left, right = ((edge - x + half) / (2 * half) * cells for edge in (0, big[0]))
+        strength = np.zeros(32, "uint8")
+        strength[list(codes)] = 43
+        paint = np.array(table, "uint8")
+        for top in range(0, big[1], 256):  # in strips, because whole copies of a large picture fill the memory
+            bottom = min(top + 256, big[1])
+            box = left, (top - y + half) / (2 * half) * cells, right, (bottom - y + half) / (2 * half) * cells
+            code = np.asarray(ground.resize((big[0], bottom - top), Image.NEAREST, box=box))
+            canvas.paste(Image.fromarray(paint[code]), (0, top), Image.fromarray(strength[code]))
 
     walls = [tuple(c) for c in (np.array(table) * 0.72 + np.array(ImageColor.getrgb(style["page"])) * 0.28).astype(int).tolist()]
 
