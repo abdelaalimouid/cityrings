@@ -16,10 +16,11 @@ let city = first, cities = [first];
 let exact = null, years = null, scene = null, painter = null, poster = {}; // what is drawn now; exact: the years before smoothing, for counting
 let view = { x: 0, y: 0, radius: first.radius }, mark = null; // km east and south of the middle of the city
 let shown = LAST, timer = 0, loading = 0, look = "ember", since = 1985;
-const listed = fetch(root + "cities.json").then(r => r.json()).then(all => {
+let arriving = null;
+const listed = () => (arriving ||= fetch(root + "cities.json").then(r => r.json()).then(all => { // 1 MB, so only after the map or for a search
   for (const c of all) c.keys = [c.name, ...c.also].map(plain);
   cities = all;
-}, () => {});
+}).catch(() => { arriving = null; }));
 
 const say = text => ($("status").textContent = text);
 const from = () => Math.max(city.old, since); // everything up to this year counts as old
@@ -256,7 +257,7 @@ function pin(at, lead = "") {
 }
 
 async function goTo(lat, lon, lead) {
-  await listed;
+  await listed();
   const place = c => { const [down, across] = kmPerDegree(c.lat); return [(lon - c.lon) * across, (c.lat - lat) * down]; };
   const near = cities.filter(c => Math.hypot(...place(c)) < 1.5 * c.radius).sort((a, b) => Math.hypot(...place(a)) - Math.hypot(...place(b)))[0];
   if (!near) return false;
@@ -312,7 +313,7 @@ const askedView = () => {
 };
 
 addEventListener("popstate", async () => {
-  await listed;
+  await listed();
   const slug = location.href.slice(root.length).split(/[/?#]/)[0], next = cities.find(c => c.slug === slug) || first, at = askedView();
   if (next.slug !== city.slug || (at && !address().endsWith(location.hash))) open(next, { keepAddress: true, at });
 });
@@ -389,8 +390,12 @@ function choose(next) {
   open(next);
 }
 
-input.addEventListener("focus", () => input.select());
-input.addEventListener("input", () => { fitName(); suggest(); });
+input.addEventListener("focus", () => { input.select(); listed(); });
+input.addEventListener("input", async () => {
+  fitName();
+  await listed();
+  if (document.activeElement === input) suggest();
+});
 input.addEventListener("blur", () => { input.value = city.name; fitName(); setTimeout(close, 150); });
 input.addEventListener("keydown", event => {
   if (event.key === "Escape") return input.blur();
@@ -428,7 +433,7 @@ function row(c) {
 }
 
 $("find").addEventListener("input", async () => {
-  await listed;
+  await listed();
   const wanted = plain($("find").value), last = cities.length + 1;
   if (!wanted) { $("found").textContent = ""; return fill(grown); }
   const found = matching(wanted, (x, y) => (x.rank || last) - (y.rank || last) || y.population - x.population);
@@ -561,4 +566,4 @@ document.fonts.load("800 20px Figtree").then(() => { fitName(); show(shown); });
 since = Math.min(2010, Math.max(1985, Number(asked.get("since")) || 1985));
 setLook(ownAsked ? "own" : asked.get("style"));
 describe();
-open(city, { keepAddress: true, at: askedView() });
+open(city, { keepAddress: true, at: askedView() }).then(listed);
