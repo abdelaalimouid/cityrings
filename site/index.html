@@ -18,6 +18,7 @@
 <link rel="preload" href="${root}Figtree.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="${root}style.css">
 <script type="application/json" id="styles">$styles</script>
+<script type="application/json" id="sizes">$sizes</script>
 <script type="application/json" id="first">$city</script>
 <script type="module" src="${root}app.js"></script>
 </head>
@@ -28,10 +29,14 @@
 </header>
 <main>
   <section class="poster" aria-labelledby="heading">
-    <figure>
-      <canvas id="map" width="960" height="960" role="img" aria-label="$alt"></canvas>
-      <output id="year" for="until">2015</output>
-    </figure>
+    <div>
+      <figure>
+        <canvas id="map" width="960" height="960" role="img" aria-label="$alt"></canvas>
+        <output id="year" for="until">2015</output>
+        <span id="pin" hidden></span>
+      </figure>
+      <p class="spot"><span id="spot" role="status">Tap the map to see when a place was first built up.</span> <button id="here" type="button">Where I am</button></p>
+    </div>
     <div class="facts">
       <div class="search">
         <label for="city">Type a city</label>
@@ -46,14 +51,27 @@
         <input id="until" type="range" min="1985" max="2015" value="2015" aria-label="Show the city up to this year">
         <span class="first" id="old">by $old</span><span class="start" id="start" style="--at:0">1986</span><span style="--at:.317">1995</span><span style="--at:.65">2005</span><span class="last">2015</span>
       </div>
-      <p id="note">$note</p>
+      <p class="since"><label for="since">Show what is newer than</label> <select id="since"></select></p>
+      <p id="note" aria-live="polite">$note</p>
       <div class="actions">
         <button id="play" type="button">Play</button>
-        <button id="poster" type="button">Save poster</button>
+        <select id="size" aria-label="Size to save">
+          <option value="poster">Poster, 3:4</option>
+          <option value="a3">A3 or A4 print</option>
+          <option value="phone">Phone wallpaper</option>
+          <option value="desktop">Desktop wallpaper</option>
+        </select>
+        <button id="poster" type="button">Save picture</button>
         <button id="video" type="button">Save video</button>
         <button id="share" type="button">Share</button>
       </div>
       <fieldset id="looks"><legend>Colours</legend></fieldset>
+      <fieldset id="own" hidden>
+        <legend>Your own colours</legend>
+        <label><input type="color" value="#101820"> Background</label>
+        <label><input type="color" value="#3b5fb5"> Oldest</label>
+        <label><input type="color" value="#e9f99a"> Newest</label>
+      </fieldset>
       <p id="status" role="status"></p>
     </div>
   </section>
@@ -76,7 +94,7 @@ $ranking
     </div>
     <div id="anywhere">
       <h2>Make a poster of any place</h2>
-      <p>This site holds $count cities. The free command-line tool knows 70,000 cities, takes any coordinates, and saves posters at print size and animated GIFs.</p>
+      <p>This site holds $count cities. The free command-line tool knows 70,000 cities, takes any coordinates, and saves sharper pictures. It also makes layered SVG files for cutting or screen printing, PDFs, GIFs, and tables of the yearly figures.</p>
       <pre><code>uvx --from git+$repository city-growth "$example"</code></pre>
       <p>You need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> to run it. <a href="$repository#readme">Read how it works</a>.</p>
     </div>

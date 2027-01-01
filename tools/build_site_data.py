@@ -82,8 +82,8 @@ def make(slug, place, folder):
     Image.fromarray((values * 4).astype("uint8")).save(folder / f"{slug}.png", optimize=True)
     (folder / f"{slug}.json").write_text(json.dumps(dict(
         slug=slug, name=place.name, country=place.country, lat=round(place.lat, 4), lon=round(place.lon, 4), radius=radius,
-        population=place.population, old=growth.old_until, after=round(growth.after, 4), fault=bool(growth.spike),
-        note=growth.headline(), water=bool(water.any())), ensure_ascii=False), encoding="utf8")
+        population=place.population, old=growth.old_until, after=round(growth.after, 4), fault=growth.spike[0] if growth.spike else 0,
+        note=growth.headline(), water=bool(water.any()), shares=[round(float(share), 4) for share in growth.shares]), ensure_ascii=False), encoding="utf8")
     return f"made {slug}"
 
 

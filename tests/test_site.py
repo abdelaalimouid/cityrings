@@ -9,13 +9,13 @@ import build_site
 
 def city(slug, name, after, **more):
     return dict(dict(slug=slug, name=name, country="Testland", lat=30.67, lon=104.07, radius=10, population=5, old=1985,
-                     after=after, fault=False, note="A note.", water=True), **more)
+                     after=after, fault=0, note="A note.", water=True, shares=[1 - after, after] + [0] * 29), **more)
 
 
 def test_every_city_gets_a_page_that_reads_without_scripts(tmp_path):
     data, out = tmp_path / "data", tmp_path / "out"
     data.mkdir()
-    cities = [city("chengdu", "Chengdu", 0.8), city("odd", 'A "B" <C>', 0.3), city("faulty", "Faulty", 0.9, fault=True)]
+    cities = [city("chengdu", "Chengdu", 0.8), city("odd", 'A "B" <C>', 0.3), city("faulty", "Faulty", 0.9, fault=1986)]
     for c in cities:
         (data / f"{c['slug']}.json").write_text(json.dumps(c), encoding="utf8")
         Image.fromarray(np.full((960, 960), 4 * 33, "uint8")).save(data / f"{c['slug']}.png")
