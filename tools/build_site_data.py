@@ -1,6 +1,7 @@
 """Prepare the city files for the website.
 
     python tools/build_site_data.py <folder> 300000        every city with at least so many people
+    python tools/build_site_data.py <folder> "Ifrane"      one more place
 
 Each city becomes a small grey picture of 8 * (years after 1984, or 0 if never built up) and a file
 with its figures. The browser adds the streets itself. It can be stopped and started again: finished
@@ -97,7 +98,11 @@ if __name__ == "__main__":
     folder, wanted = pathlib.Path(sys.argv[1]), sys.argv[2]
     folder.mkdir(parents=True, exist_ok=True)
     made = {f.stem for f in folder.glob("*.json")}
-    todo = {slug: place for slug, place in choose(int(wanted)).items() if slug not in made}
+    if wanted.isdigit():
+        todo = {slug: place for slug, place in choose(int(wanted)).items() if slug not in made}
+    else:
+        place = best_match(wanted)
+        todo = {slug_of(place, made): centred(place)}
     print(len(made), "cities are ready,", len(todo), "to make", flush=True)
     with ProcessPoolExecutor(4) as makers:
         jobs = []
