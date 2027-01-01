@@ -1,6 +1,6 @@
 // The page: choosing a city, moving the map, playing the years and saving files. poster.js does the drawing.
 import { kmPerDegree } from "./streets.js";
-import { FACE, buildScene, dark, layout, makePainter, ownStyle, toPdf, toSvg } from "./poster.js";
+import { FACE, buildScene, dark, layout, makePainter, ownStyle, smooth, toPdf, toSvg } from "./poster.js";
 
 const $ = id => document.getElementById(id);
 const root = new URL(document.documentElement.dataset.root, location.href).href;
@@ -13,7 +13,7 @@ const canvas = $("sheet"), input = $("city"), list = $("matches"), slider = $("u
 const opening = [$("heading").textContent, document.title], hint = $("spot").textContent;
 
 let city = first, cities = [first];
-let years = null, scene = null, painter = null, poster = {}; // what is drawn now
+let exact = null, years = null, scene = null, painter = null, poster = {}; // what is drawn now; exact: the years before smoothing, for counting
 let view = { x: 0, y: 0, radius: first.radius }, mark = null; // km east and south of the middle of the city
 let shown = LAST, timer = 0, loading = 0, look = "ember", since = 1985;
 const listed = fetch(root + "cities.json").then(r => r.json()).then(all => {
@@ -40,13 +40,13 @@ function where() {
 }
 
 function measure() { // the share of each year in the built-up land on the map
-  if (whole() || !years) return city.shares;
+  if (whole() || !exact) return city.shares;
   const counts = new Array(31).fill(0), reach = REACH * city.radius, cell = 2 * reach / GRID;
   for (let row = 0; row < GRID; row++) {
     const y = (row + .5) * cell - reach - view.y, half = Math.sqrt(view.radius ** 2 - y ** 2);
     if (!(half > 0)) continue;
     const start = Math.ceil((view.x - half + reach) / cell - .5), end = Math.floor((view.x + half + reach) / cell - .5);
-    for (let i = Math.max(0, start); i <= Math.min(GRID - 1, end); i++) if (years[row * GRID + i]) counts[years[row * GRID + i] - 1]++;
+    for (let i = Math.max(0, start); i <= Math.min(GRID - 1, end); i++) if (exact[row * GRID + i]) counts[exact[row * GRID + i] - 1]++;
   }
   const all = counts.reduce((a, b) => a + b, 0);
   return counts.map(c => c / (all || 1));
@@ -178,7 +178,7 @@ async function open(next, { keepAddress, at } = {}) {
     return;
   }
   if (turn !== loading) return; // another city was chosen meanwhile
-  [city, years, scene, mark, shown] = [full, grid, null, null, LAST];
+  [city, exact, years, scene, mark, shown] = [full, grid, smooth(grid), null, null, LAST];
   $("title").value = $("line").value = "";
   $("spot").textContent = hint;
   lookAt(at || [city.lat, city.lon, city.radius], false);
