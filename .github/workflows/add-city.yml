@@ -1,0 +1,41 @@
+# When the owner puts the label "add city" on a request, the city is measured and its page goes online.
+name: Add a city
+on:
+  issues:
+    types: [labeled]
+permissions:
+  contents: write
+  issues: write
+  pages: write
+concurrency: add-city # one after the other, because each run changes the website
+jobs:
+  add:
+    if: github.event.label.name == 'add city'
+    runs-on: ubuntu-latest
+    env:
+      REQUEST: ${{ github.event.issue.body }}
+      NUMBER: ${{ github.event.issue.number }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: { ref: gh-pages, path: website }
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - run: python -m pip install .
+      - name: Measure the city and build its page
+        run: |
+          python tools/build_site_data.py website/maps --request
+          python tools/build_site.py website/maps website
+      - name: Put it online
+        run: |
+          cd website
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Add the city from request $NUMBER"
+          git push
+          gh issue close "$NUMBER" --comment "Done. The city is on the website in a few minutes."
+      - name: Ask GitHub Pages to show the new version
+        run: gh api --method POST "repos/$GH_REPO/pages/builds"
