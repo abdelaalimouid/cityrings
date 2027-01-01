@@ -1,0 +1,11 @@
+name: Ask for a city
+description: Ask for a city on the website, or report one whose map looks wrong
+title: "City: "
+body:
+  - type: input
+    id: city
+    attributes: { label: City and country }
+    validations: { required: true }
+  - type: textarea
+    id: details
+    attributes: { label: What is missing or wrong?, description: If the circle is badly centred, paste better coordinates. }
