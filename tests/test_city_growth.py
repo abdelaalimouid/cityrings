@@ -1,14 +1,18 @@
 """Offline tests: the tiles are small made-up ones, so nothing is downloaded."""
+import csv, re
+from xml.etree import ElementTree
+
 import numpy as np
 import pytest
 import rasterio
 
-from PIL import Image
+from PIL import Image, ImageColor
 
 from city_growth import places, tiles, water
 from city_growth.cli import main, parse
+from city_growth.files import write_svg
 from city_growth.growth import Growth, fitting_radius
-from city_growth.poster import STYLES, colours
+from city_growth.poster import SIZES, STYLES, Sheet, colours, font, own_style
 
 
 def growth(by_1985, yearly, region=None):
@@ -161,3 +165,76 @@ def test_animation_has_one_frame_for_each_date(world):
 def test_mistakes_give_one_clear_line(capsys):
     assert main(["Nowhereville"]) == 1
     assert capsys.readouterr().err.startswith("city-growth: No city called 'Nowhereville'")
+
+
+def test_year_chosen_by_the_reader(world, capsys):
+    """In the made-up world a quarter is dated 1990: gone from the figure once that year counts as old."""
+    assert main(["0", "0", "--radius", "5", "--since", "1990", "-o", str(world / "since.png")]) == 0
+    assert "is newer than 1990" in capsys.readouterr().out
+
+
+def test_since_moves_the_line_between_old_and_new():
+    years = np.repeat(np.array([1985, 1992, 2004], "uint16"), [50, 30, 20]).reshape(10, 10)
+    growth = Growth(years, np.ones((10, 10), bool), since=1994)
+    assert growth.old_until == 1994 and growth.after == pytest.approx(0.2)
+    assert growth.headline() == "20% of the built-up area in this circle is newer than 1994."
+
+
+def test_marked_place(world, capsys):
+    place = ["0", "0", "--radius", "5", "-o", str(world / "mark.png")]
+    assert main(place + ["--mark", "0.01", "0.01"]) == 0
+    assert "The marked place was" in capsys.readouterr().out
+    assert main(place + ["--mark", "1", "1"]) == 1
+    assert "outside the circle" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("name", SIZES)
+def test_every_size_keeps_the_words_on_the_sheet(name):
+    growth = Growth(np.full((10, 10), 1999, "uint16"), np.ones((10, 10), bool))
+    sheet = Sheet(SIZES[name])
+    width, height = (side / sheet.unit for side in SIZES[name])
+    for kind, *item in sheet.words_and_boxes(STYLES["night"], growth, "A very long name for a small city " * 2, "x", 16, True, stamp=True):
+        if kind == "text" and item[-1] == "ls":
+            x, y, words, size, weight = item[:5]
+            assert 100 < x and x + font(100, weight).getlength(words) * size / 100 < width - 100 and 0 < y < height - 60
+
+
+def test_own_colours_keep_the_words_readable():
+    for page in ("#000000", "#101820", "#777777", "#ffe08a", "#ffffff"):
+        style = own_style(page, "#3b5fb5", "#e9f99a")
+        light = [np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4) @ [0.2126, 0.7152, 0.0722]
+                 for c in (np.array(ImageColor.getrgb(style[k])) / 255 for k in ("page", "ink"))]
+        assert (max(light) + 0.05) / (min(light) + 0.05) > 4  # large text needs 3
+
+
+def test_svg_layers_have_the_right_areas(tmp_path):
+    years, water, inside = np.zeros((1040, 1040), "uint16"), np.zeros((1040, 1040), bool), np.ones((1040, 1040), bool)
+    years[:520, :520], years[600:700, 600:800], years[620:640, 620:640], water[:, 900:] = 1985, 1993, 2014, True
+    write_svg(tmp_path / "a.svg", years, water, inside, "A & <B>", "x", Growth(years, inside), 16, STYLES["night"])
+    areas = {}
+    for path in ElementTree.parse(tmp_path / "a.svg").getroot().iter("{http://www.w3.org/2000/svg}path"):
+        rings = []
+        for ring in re.findall(r"M(\d+) (\d+)((?:[hv]-?\d+)+)z", path.get("d")):
+            x, y, area = int(ring[0]), int(ring[1]), 0
+            for way, by in re.findall(r"([hv])(-?\d+)", ring[2]):
+                x, y, area = (x + int(by), y, area) if way == "h" else (x, y + int(by), area + x * int(by))
+            area += x * (int(ring[1]) - y)  # back to the start
+            rings.append(abs(area) / 4)
+        areas[path.get("id")] = max(rings) - (sum(rings) - max(rings))  # the smaller rings are holes here
+    # Nothing is dated 1986 to 1992, which counts as a gap, so the first layer is named after its end.
+    assert areas == {"water": 140 * 1040, "built-by-1992": 520 * 520, "built-1993-1995": 100 * 200 - 400, "built-2011-2015": 400}
+
+
+def test_csv_adds_up(world):
+    out = world / "years.csv"
+    assert main(["0", "0", "--radius", "5", "-o", str(out)]) == 0
+    rows = list(csv.DictReader(out.open()))
+    assert [int(row["year"]) for row in rows] == list(range(1985, 2016)) and rows[-1]["share_of_2015_percent"] == "100.00"
+    assert float(rows[0]["total_km2"]) + sum(float(r["new_km2"]) for r in rows[1:]) == pytest.approx(float(rows[-1]["total_km2"]), abs=0.02)
+
+
+@pytest.mark.parametrize("options", [["--since", "1985"], ["--since", "2015"], ["--colors", "red,blue"], ["--colors", "#000000,#ffffff"],
+                                     ["--style", "wood", "--colors", "#000000,#111111,#222222"], ["--size", "a9"], ["-o", "x.bmp"]])
+def test_wrong_options_are_refused(options):
+    with pytest.raises(SystemExit):
+        parse(["Fes", *options])
