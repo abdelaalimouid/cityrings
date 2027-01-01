@@ -68,6 +68,7 @@
             <option value="square">Square</option>
             <option value="phone">Phone wallpaper</option>
             <option value="desktop">Desktop wallpaper</option>
+            <option value="custom">Another size</option>
           </select></label>
         <label>File
           <select id="format">
@@ -76,6 +77,8 @@
             <option value="svg">Drawing in layers (SVG)</option>
             <option value="video">Video of the growth</option>
           </select></label>
+        <span id="custom" hidden><label>Width <input id="wide" type="number" min="600" max="12000" value="3000"></label>
+          <label>Height <input id="tall" type="number" min="600" max="12000" value="4500"></label> pixels</span>
       </div>
       <div class="actions">
         <button id="save" type="button">Save</button>

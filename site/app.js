@@ -118,7 +118,8 @@ function drawOwnSample() {
 // The map
 
 const size = shortest => { // of the chosen shape, in pixels; video needs even sides
-  const chosen = SIZES[$("size").value], scale = shortest ? shortest / Math.min(...chosen) : 1;
+  const custom = $("size").value === "custom" && [$("wide").valueAsNumber, $("tall").valueAsNumber].map(v => Math.min(12000, Math.max(600, v || 2400)));
+  const chosen = custom || SIZES[$("size").value], scale = shortest ? shortest / Math.min(...chosen) : 1;
   return chosen.map(v => shortest ? 2 * Math.round(v * scale / 2) : v);
 };
 
@@ -497,7 +498,8 @@ $("since").addEventListener("change", () => {
   show(calm ? LAST : from());
   if (!calm) play();
 });
-$("size").addEventListener("change", () => { stop(); refresh(); addStreets(); });
+$("size").addEventListener("change", () => { $("custom").hidden = $("size").value !== "custom"; stop(); refresh(); addStreets(); });
+for (const id of ["wide", "tall"]) $(id).addEventListener("change", () => { refresh(); addStreets(); });
 for (const id of ["title", "line"]) $(id).addEventListener("input", () => { compose(); show(shown); });
 slider.addEventListener("input", () => { stop(); show(Number(slider.value)); });
 $("play").addEventListener("click", () => (timer ? stop() : play()));
