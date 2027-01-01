@@ -8,7 +8,7 @@ import rasterio
 
 from PIL import Image, ImageColor
 
-from city_growth import places, tiles, water
+from city_growth import places, streets, tiles, water
 from city_growth.cli import main, parse
 from city_growth.files import write_svg
 from city_growth.growth import Growth, fitting_radius
@@ -127,6 +127,21 @@ def test_unknown_city_suggests_others():
 @pytest.mark.parametrize("argv", [["-33.9,18.4"], ["-33.9", "18.4"], ["-33.9, 18.4"]])
 def test_coordinates_in_any_form(argv):
     assert parse(argv).place == ["-33.9", "18.4"]
+
+
+def test_reading_a_street_tile():
+    """A hand-made tile: one primary street from (0, 0) to (2048, 1024), then to (2048, 4096), and one square lake."""
+    number = lambda v: bytes([v]) if v < 128 else bytes([v & 127 | 128]) + number(v >> 7)
+    field = lambda n, data: number(n << 3 | 2) + number(len(data)) + data
+    zigzag = lambda v: number(v * 2 if v >= 0 else -v * 2 - 1)
+    street = number(9) + zigzag(0) + zigzag(0) + number(2 << 3 | 2) + b"".join(map(zigzag, (2048, 1024, 0, 3072)))
+    lake = number(9) + zigzag(1024) + zigzag(1024) + number(3 << 3 | 2) + b"".join(map(zigzag, (1024, 0, 0, 1024, -1024, 0))) + number(15)
+    roads = field(1, b"transportation") + field(2, field(2, b"\0\0") + field(4, street)) + field(3, b"class") + field(4, field(1, b"primary"))
+    water = field(1, b"water") + field(2, field(4, lake))
+    found = streets.read_tile(field(3, roads) + field(3, water))
+    assert [kind for kind, _ in found] == [1, streets.WATER]
+    assert found[0][1][0].tolist() == [[0, 0], [0.5, 0.25], [0.5, 1]]
+    assert found[1][1][0].tolist() == [[0.25, 0.25], [0.5, 0.25], [0.5, 0.5], [0.25, 0.5], [0.25, 0.25]]
 
 
 def test_water_lies_on_the_same_points(world):
