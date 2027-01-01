@@ -1,0 +1,10 @@
+__pycache__/
+.pytest_cache/
+.venv/
+dist/
+*.egg-info/
+
+# Full-size output; small copies are in docs/examples
+/posters/
+*.png
+!docs/**/*.png
