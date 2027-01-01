@@ -1,5 +1,8 @@
 name: Tests
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
@@ -14,8 +17,8 @@ jobs:
           - { system: windows-latest, python: "3.13" }
           - { system: macos-latest, python: "3.13" }
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with: { python-version: "${{ matrix.python }}" }
       - run: python -m pip install . pytest pytest-xdist
       - run: python -m pytest -q -n auto
