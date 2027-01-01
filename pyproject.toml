@@ -3,13 +3,13 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "city-growth"
+name = "cityrings"
 version = "1.0.0"
 description = "Watch any city grow year by year, from satellite data: animated maps and print-ready posters, 1985 to 2015."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
-license-files = ["LICENSE", "city_growth/data/Figtree-OFL.txt"]
+license-files = ["LICENSE", "cityrings/data/Figtree-OFL.txt"]
 authors = [{ name = "abdelaalimouid" }]
 keywords = ["map", "poster", "city", "urban growth", "urbanization", "satellite", "timelapse", "gis", "data visualization"]
 classifiers = [
@@ -22,17 +22,17 @@ classifiers = [
 dependencies = ["certifi", "numpy", "pillow>=10.1", "rasterio>=1.3"]
 
 [project.urls]
-Homepage = "https://abdelaalimouid.github.io/city-growth/"
-Source = "https://github.com/abdelaalimouid/city-growth"
+Homepage = "https://abdelaalimouid.github.io/cityrings/"
+Source = "https://github.com/abdelaalimouid/cityrings"
 
 [project.scripts]
-city-growth = "city_growth.cli:main"
+cityrings = "cityrings.cli:main"
 
 [dependency-groups]
 dev = ["pytest", "pytest-xdist"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["city_growth"]
+packages = ["cityrings"]
 
 [tool.hatch.build.targets.sdist]
-include = ["city_growth", "tests", "README.md", "LICENSE"]
+include = ["cityrings", "tests", "README.md", "LICENSE"]

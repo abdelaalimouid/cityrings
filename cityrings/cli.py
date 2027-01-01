@@ -20,9 +20,9 @@ def parse(argv):
     # "-33.9,18.4" would look like an option to argparse, so split pairs first.
     pair = re.compile(rf"({NUMBER})\s*,\s*({NUMBER})")
     argv = [part for arg in argv for part in (pair.fullmatch(arg).groups() if pair.fullmatch(arg) else [arg])]
-    parser = argparse.ArgumentParser(prog="city-growth", description=__doc__, epilog=(
-        "examples: city-growth Casablanca | city-growth Paris, Texas --radius 8 | city-growth Fes --since 1994 | "
-        "city-growth 30.146 31.30 --title 'North Cairo' --style paper"))
+    parser = argparse.ArgumentParser(prog="cityrings", description=__doc__, epilog=(
+        "examples: cityrings Casablanca | cityrings Paris, Texas --radius 8 | cityrings Fes --since 1994 | "
+        "cityrings 30.146 31.30 --title 'North Cairo' --style paper"))
     parser.add_argument("place", nargs="+", help="a city ('Fes' or 'Paris, Texas'), or a latitude and a longitude")
     parser.add_argument("-y", "--since", type=int, metavar="YEAR",
                         help="show what is newer than this year, such as the year you were born (1986 to 2010)")
@@ -126,6 +126,6 @@ def main(argv=None):
     try:
         run(parse(sys.argv[1:] if argv is None else argv))
     except (places.NotFound, DownloadError) as error:
-        print(f"city-growth: {error}", file=sys.stderr)
+        print(f"cityrings: {error}", file=sys.stderr)
         return 1
     return 0

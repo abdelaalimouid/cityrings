@@ -18,7 +18,7 @@ const listed = fetch(root + "cities.json").then(r => r.json()).then(all => {
   cities = all;
 }, () => {});
 
-// Colours. These follow city_growth/poster.py.
+// Colours. These follow cityrings/poster.py.
 
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 const hex = c => "#" + c.map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
@@ -298,7 +298,7 @@ input.addEventListener("keydown", event => {
   } else if (event.key === "Enter") choose(options[active]);
 });
 
-// Saving: the same layout as Sheet in city_growth/poster.py, in units of which 2400 fit in the shorter side
+// Saving: the same layout as Sheet in cityrings/poster.py, in units of which 2400 fit in the shorter side
 
 const FACE = "Figtree, system-ui, sans-serif";
 

@@ -11,10 +11,10 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-from city_growth import places
-from city_growth.growth import Growth, fitting_radius
-from city_growth.tiles import download, existing_tiles, fetch, km_per_degree, read_circle, tiles_for
-from city_growth.water import read_water
+from cityrings import places
+from cityrings.growth import Growth, fitting_radius
+from cityrings.tiles import download, existing_tiles, fetch, km_per_degree, read_circle, tiles_for
+from cityrings.water import read_water
 
 SIZE, WIDEST, PER_COUNTRY = 960, 16, 14
 CENTRES = {"Dubai": (25.17, 55.24), "Casablanca": (33.55, -7.58), "Singapore": (1.33, 103.82)}  # better views

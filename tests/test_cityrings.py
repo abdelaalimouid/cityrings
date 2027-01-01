@@ -8,10 +8,10 @@ import rasterio
 
 from PIL import Image, ImageColor
 
-from city_growth import cli, places, streets, tiles
-from city_growth.cli import main, parse
-from city_growth.growth import Growth, fitting_radius
-from city_growth.poster import SIZES, STYLES, Scene, Sheet, colours, font, own_style
+from cityrings import cli, places, streets, tiles
+from cityrings.cli import main, parse
+from cityrings.growth import Growth, fitting_radius
+from cityrings.poster import SIZES, STYLES, Scene, Sheet, colours, font, own_style
 
 
 def growth(by_1985, yearly, region=None):
@@ -24,7 +24,7 @@ def growth(by_1985, yearly, region=None):
 @pytest.fixture
 def world(tmp_path, monkeypatch):
     """Four tiles that meet at 0, 0. Each pixel's year says which tile's ground it lies on."""
-    monkeypatch.setenv("CITY_GROWTH_CACHE", str(tmp_path))
+    monkeypatch.setenv("CITYRINGS_CACHE", str(tmp_path))
     monkeypatch.setattr(tiles, "fetch", lambda url, say: pytest.fail(f"tried to download {url}"))
     monkeypatch.setattr(tiles, "existing_tiles", lambda: {"-2_-2", "-2_0", "0_-2", "0_0"})
     lines = [np.array([[-4.0, y], [4.0, y]]) for y in (-3.0, 0.0, 3.0)]
@@ -175,7 +175,7 @@ def test_animation_has_one_frame_for_each_date(world):
 
 def test_mistakes_give_one_clear_line(capsys):
     assert main(["Nowhereville"]) == 1
-    assert capsys.readouterr().err.startswith("city-growth: No city called 'Nowhereville'")
+    assert capsys.readouterr().err.startswith("cityrings: No city called 'Nowhereville'")
 
 
 def test_year_chosen_by_the_reader(world, capsys):

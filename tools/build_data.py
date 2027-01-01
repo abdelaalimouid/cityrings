@@ -1,4 +1,4 @@
-"""Rebuild the two lookup files in city_growth/data. Only needed to refresh them.
+"""Rebuild the two lookup files in cityrings/data. Only needed to refresh them.
 
 cities.tsv.xz  places with 5,000 people or more, from GeoNames (CC BY 4.0)
 tiles.txt.gz   the data tiles that exist on the DLR server, as "<lon>_<lat>"
@@ -6,11 +6,11 @@ tiles.txt.gz   the data tiles that exist on the DLR server, as "<lon>_<lat>"
 import gzip, io, lzma, pathlib, re, sys, zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-from city_growth.places import normalise
-from city_growth.tiles import URL, fetch
+from cityrings.places import normalise
+from cityrings.tiles import URL, fetch
 
 GEONAMES = "https://download.geonames.org/export/dump/"
-DATA = pathlib.Path(__file__).resolve().parent.parent / "city_growth" / "data"
+DATA = pathlib.Path(__file__).resolve().parent.parent / "cityrings" / "data"
 
 
 def table(raw):
