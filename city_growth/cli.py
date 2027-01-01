@@ -6,11 +6,12 @@ import numpy as np
 from . import places
 from .files import write_csv, write_svg
 from .growth import Growth, fitting_radius
-from .poster import SAMPLES, SIZES, STYLES, animate, can_draw, draw, own_style
+from .poster import SIZES, STYLES, Scene, Sheet, can_draw, draw, own_style, save_film
+from .streets import read_streets
 from .tiles import DownloadError, km_per_degree, read_circle
-from .water import read_water
 
-WIDEST = 16  # km, the largest radius chosen without being asked
+WIDEST = 12  # km, the largest radius chosen without being asked
+SAMPLES = 4160  # points along each side of the square in which growth is measured
 NUMBER = r"[-+]?\d+(?:\.\d+)?"
 ENDINGS = (".png", ".pdf", ".svg", ".gif", ".csv")
 
@@ -27,8 +28,8 @@ def parse(argv):
                         help="show what is newer than this year, such as the year you were born (1986 to 2010)")
     parser.add_argument("-m", "--mark", nargs=2, type=float, metavar=("LAT", "LON"), help="put a ring around a place, such as your home")
     parser.add_argument("-r", "--radius", type=float, metavar="KM",
-                        help=f"radius of the circle, 2 to 60 (default: fits the city, at most {WIDEST})")
-    parser.add_argument("-s", "--style", choices=STYLES, help="colours (default: night)")
+                        help=f"kilometres from the centre to the side, 2 to 40 (default: fits the city, at most {WIDEST})")
+    parser.add_argument("-s", "--style", choices=STYLES, help="colours (default: ember)")
     parser.add_argument("-c", "--colors", "--colours", metavar="LIST",
                         help="your own colours: the background, then two or more for the years, as in '#101820,#3b5fb5,#e9f99a'")
     parser.add_argument("-z", "--size", choices=SIZES, default="poster",
@@ -38,13 +39,13 @@ def parse(argv):
     parser.add_argument("-o", "--output", type=pathlib.Path, metavar="FILE",
                         help="file to write: .png, .pdf, .svg (in layers), .gif (animated) or .csv (yearly figures)")
     args = parser.parse_args(argv)
-    if args.radius is not None and not 2 <= args.radius <= 60:
-        parser.error("the radius must be between 2 and 60 km")
+    if args.radius is not None and not 2 <= args.radius <= 40:
+        parser.error("the radius must be between 2 and 40 km")
     if args.since is not None and not 1986 <= args.since <= 2010:
         parser.error("the year must be between 1986 and 2010, because the data runs from 1985 to 2015")
     if args.style and args.colors:
         parser.error("give a style or your own colours, not both")
-    args.look = args.style or "night"
+    args.look = args.style or "ember"
     args.style = STYLES[args.look]
     if args.colors:
         colors = re.split(r"[\s,]+", args.colors.strip())
@@ -86,35 +87,36 @@ def run(args):
     growth = Growth(years, inside, region=Growth(*around), since=args.since)
     if not growth.total:
         raise places.NotFound("The data shows nothing built in this circle.")
+    sheet = Sheet(SIZES[args.size] if args.ending != ".gif" else tuple(round(side * 600 / min(SIZES[args.size])) for side in SIZES[args.size]))
     mark = None
     if args.mark:
         north, east = km_per_degree(args.mark[0])
-        mark = (args.mark[1] - lon) * east / radius, (lat - args.mark[0]) * north / radius
-        if np.hypot(*mark) >= 1:
-            raise places.NotFound("The marked place is outside the circle. Give a larger --radius, or coordinates nearer to it.")
-        year = int(years[tuple(int((v + 1) / 2 * SAMPLES) for v in reversed(mark))])
+        east, south = (args.mark[1] - lon) * east / radius, (lat - args.mark[0]) * north / radius
+        if np.hypot(east, south) >= 1:
+            raise places.NotFound("The marked place is too far from the centre. Give a larger --radius, or coordinates nearer to it.")
+        year = int(years[int((south + 1) / 2 * SAMPLES), int((east + 1) / 2 * SAMPLES)])
         print("The marked place was " + ("not built up by 2015" if not year else "built up by 1985" if year == 1985 else f"first built up in {year}"))
+        mark = sheet.centre[0] + 1200 * east, sheet.centre[1] + 1200 * south
 
     path = args.output or pathlib.Path(places.normalise(title).replace(" ", "-") + f"-{args.look}{args.ending}")
     path.parent.mkdir(parents=True, exist_ok=True)
     if args.ending == ".csv":
         write_csv(path, growth, radius)
     else:
-        water = read_water(lat, lon, radius, SAMPLES)
-        if water is None:
-            print("Note: The water map could not be read, so sea and land look the same. Run it again later to add water.")
-            water = np.zeros_like(inside)
-        poster = years, water, inside, title, subtitle, growth, radius, args.style
-        more = dict(size=SIZES[args.size], mark=mark)
+        reach = [part * radius for part in sheet.reach()]
+        streets = read_streets(lat, lon, *reach)
+        around, _ = read_circle(lat, lon, max(reach), min(SAMPLES, round(max(reach) * 2 / 0.025)))
+        scene = Scene(sheet, radius, streets, around)
+        words = title, subtitle, growth, radius, args.style
         if args.ending == ".gif":
-            animate(path, *poster, **more)
+            save_film(path, draw(scene, *words, mark=mark, animated=True))
         elif args.ending == ".svg":
-            write_svg(path, *poster, **more)
+            write_svg(path, scene, *words, mark=mark)
         else:
-            draw(*poster, **more).save(path, **(dict(dpi=(300, 300)) if args.ending == ".png" else dict(resolution=300)))
+            draw(scene, *words, mark=mark).save(path, **(dict(dpi=(300, 300)) if args.ending == ".png" else dict(resolution=300)))
 
-    print(f"Circle {2 * radius:g} km across" + ("" if args.radius else " (change it with --radius)"))
-    print(growth.headline())
+    print(f"Map {2 * radius:g} km across" + ("" if args.radius else " (change it with --radius)"))
+    print(growth.headline(radius))
     for warning in growth.warnings(radius):
         print(f"Note: {warning}")
     print(f"Saved {path}")
