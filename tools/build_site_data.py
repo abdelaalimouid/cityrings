@@ -22,8 +22,6 @@ from cityrings.tiles import download, existing_tiles, fetch, km_per_degree, read
 
 WORKERS = 2  # each needs up to 1 GB of memory
 SIZE, REACH, WIDEST, APART = 1200, 1.95, 12, 20  # REACH as in site/app.js; APART: km between two centres
-CENTRES = {"Dubai": (25.17, 55.24), "Casablanca": (33.55, -7.58), "Singapore": (1.33, 103.82),  # better views
-           "6th of October City": (29.95, 30.93), "Buenaventura": (3.88, -77.02)}  # the list of names has them far off
 WANTED = """Casablanca;Rabat;Marrakech;Fes;Tangier;Agadir;Meknes;Oujda;Tetouan, Morocco;Kenitra;Nador;Chengdu;Dubai;Hanoi;
 Las Vegas;Bengaluru;Shenzhen;Austin;Phoenix;Atlanta;Houston;Dallas;Denver;Seattle;San Francisco;Los Angeles;San Diego;
 San Jose, California;Portland, Oregon;Chicago;Boston;New York;Miami;Orlando;Charlotte;Nashville;Raleigh;Salt Lake City;
@@ -59,7 +57,7 @@ def choose(people):
         if any(places.distance_km(place.lat, place.lon, p.lat, p.lon) < APART for p in near):
             continue
         squares[square].append(place)
-        chosen[slug_of(place, chosen)] = centred(place)
+        chosen[slug_of(place, chosen)] = places.centred(place)
     return chosen
 
 
@@ -70,11 +68,6 @@ def slug_of(place, taken):
     longer = "-".join([slug, *places.normalise(place.country).split()])
     names = itertools.chain([slug, longer], (f"{longer}-{i}" for i in itertools.count(2)))
     return next(name for name in names if name not in taken)
-
-
-def centred(place):
-    lat, lon = CENTRES.get(place.name, (place.lat, place.lon))
-    return place._replace(lat=lat, lon=lon)
 
 
 def tiles_of(place):
@@ -123,7 +116,7 @@ if __name__ == "__main__":
         todo = {slug: place for slug, place in choose(int(wanted)).items() if slug not in made}
     else:
         place = best_match(wanted)
-        todo = {slug_of(place, made): centred(place)}
+        todo = {slug_of(place, made): places.centred(place)}
     print(len(made), "cities are ready,", len(todo), "to make", flush=True)
     with ProcessPoolExecutor(WORKERS) as makers:
         jobs = []

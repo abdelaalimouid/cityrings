@@ -3,6 +3,8 @@ import difflib, lzma, math, pathlib, unicodedata
 from typing import NamedTuple
 
 DATA = pathlib.Path(__file__).parent / "data"
+CENTRES = {("Dubai", "AE"): (25.17, 55.24), ("Casablanca", "MA"): (33.55, -7.58), ("Singapore", "SG"): (1.33, 103.82),  # better views
+           ("6th of October City", "EG"): (29.95, 30.93), ("Buenaventura", "CO"): (3.88, -77.02)}  # the list of names has them far off
 
 
 class Place(NamedTuple):
@@ -34,6 +36,12 @@ def _rows():
         for line in f:
             *fields, lat, lon, population, others = line.rstrip("\n").split("\t")
             yield Place(*fields, float(lat), float(lon), int(population)), others
+
+
+def centred(place):
+    """The place with a better centre for its map, if there is one. Its ascii_name stays the same in every spelling."""
+    lat, lon = CENTRES.get((place.ascii_name, place.code), (place.lat, place.lon))
+    return place._replace(lat=lat, lon=lon)
 
 
 def search(query):

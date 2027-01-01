@@ -123,6 +123,11 @@ def test_city_names(typed, country):
     assert places.search(typed)[0].country == country
 
 
+def test_the_command_has_the_same_centres_as_the_website():
+    assert cli.find(["Casablanca"], 12)[:2] == cli.find(["Dar", "el", "Beida"], 12)[:2] == (33.55, -7.58)
+    assert cli.find(["Casablanca,", "Chile"], 12)[0] < 0
+
+
 def test_a_place_without_a_country_reads_well():
     place = places.Place("Town", "Town", "North", "", "XX", 1.0, 2.0, 9000)
     assert str(place) == "Town, North" and str(place._replace(region="")) == "Town"
