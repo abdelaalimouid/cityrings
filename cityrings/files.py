@@ -32,6 +32,9 @@ def write_svg(path, scene, title, subtitle, growth, radius_km, style, mark=None)
         f.write(f'<g id="rivers" fill="none" stroke="{style["water"]}" stroke-width="9">\n' + "".join(f'<path d="{_path(r)}"/>\n' for r in scene.rivers) + "</g>\n")
         for name, codes, colour in layers:
             f.write(f'<g id="{name}" fill="none" stroke="{colour}" stroke-linecap="round" stroke-linejoin="round">\n')
+            walls = "".join(_path(shape, True) for code, shape in scene.buildings if code in codes)
+            if walls:
+                f.write(f'<path fill="{colour}" stroke="none" opacity="0.72" d="{walls}"/>\n')
             for kind in range(5, -1, -1):
                 lines = "".join(_path(points) for k, code, points in scene.streets if k == kind and code in codes)
                 if lines:
