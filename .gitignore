@@ -8,3 +8,7 @@ dist/
 /posters/
 *.png
 !docs/**/*.png
+
+# Website, built by the scripts in tools
+/site-data/
+/site-built/
