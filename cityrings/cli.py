@@ -16,6 +16,15 @@ NUMBER = r"[-+]?\d+(?:\.\d+)?"
 ENDINGS = (".png", ".pdf", ".svg", ".gif", ".csv")
 
 
+def size(text):
+    if text in SIZES:
+        return SIZES[text]
+    sides = re.fullmatch(r"(\d+)[x×](\d+)", text.lower())
+    if not sides or min(map(int, sides.groups())) < 600:
+        raise argparse.ArgumentTypeError(f"give {', '.join(SIZES)}, or a width and a height in pixels, as in 5400x7200: at least 600 each")
+    return int(sides[1]), int(sides[2])
+
+
 def parse(argv):
     # "-33.9,18.4" would look like an option to argparse, so split pairs first.
     pair = re.compile(rf"({NUMBER})\s*,\s*({NUMBER})")
@@ -32,8 +41,9 @@ def parse(argv):
     parser.add_argument("-s", "--style", choices=STYLES, help="colours (default: ember)")
     parser.add_argument("-c", "--colors", "--colours", metavar="LIST",
                         help="your own colours: the background, then two or more for the years, as in '#101820,#3b5fb5,#e9f99a'")
-    parser.add_argument("-z", "--size", choices=SIZES, default="poster",
-                        help=", ".join(f"{name} {w} x {h}" for name, (w, h) in SIZES.items()) + " pixels (default: poster)")
+    parser.add_argument("-z", "--size", type=size, default="poster",
+                        help=", ".join(f"{name} ({w}x{h})" for name, (w, h) in SIZES.items())
+                        + ", or any other width and height in pixels, as in 5400x7200 (default: poster)")
     parser.add_argument("-t", "--title", help="title on the poster (default: the city's name)")
     parser.add_argument("-a", "--animate", action="store_true", help="make a GIF in which the city grows year by year")
     parser.add_argument("-o", "--output", type=pathlib.Path, metavar="FILE",
@@ -87,7 +97,8 @@ def run(args):
     growth = Growth(years, inside, region=Growth(*around), since=args.since)
     if not growth.total:
         raise places.NotFound("The data shows nothing built in this circle.")
-    sheet = Sheet(SIZES[args.size] if args.ending != ".gif" else tuple(round(side * 600 / min(SIZES[args.size])) for side in SIZES[args.size]))
+    shape = args.size if args.ending != ".gif" else tuple(round(side * 600 / min(args.size)) for side in args.size)
+    sheet = Sheet(shape)
     mark = None
     if args.mark:
         north, east = km_per_degree(args.mark[0])

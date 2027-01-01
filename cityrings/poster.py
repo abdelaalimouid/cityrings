@@ -7,7 +7,7 @@ from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageFont
 from .streets import BUILDING, PARK, WATER, WATERWAY, WIDTHS
 
 FONT = pathlib.Path(__file__).parent / "data" / "Figtree.ttf"
-SIZES = {"poster": (2400, 3200), "a3": (3508, 4961), "phone": (1440, 3120), "desktop": (3840, 2160)}
+SIZES = {"poster": (2400, 3200), "a3": (3508, 4961), "square": (2400, 2400), "phone": (1440, 3120), "desktop": (3840, 2160)}
 
 # "rural" is for streets where nothing was built up by 2015, and "old" for what was there by 1985.
 # The ramp runs over the years after that and only ever gets lighter or darker, so their order
@@ -68,14 +68,14 @@ def colours(style, old_until=1985):
 
 
 class Sheet:
-    """Where things go. All positions are in units: 2400 of them fit in the shorter side."""
+    """Where things go. All positions are in units: 2400 of them fit in the width, or in the height of a wide sheet."""
 
     def __init__(self, size):
-        self.size, self.unit = size, min(size) / 2400
+        self.size, self.wide = size, size[0] > 1.2 * size[1]
+        self.unit = size[1 if self.wide else 0] / 2400
         self.width, self.height = (side / self.unit for side in size)
-        self.wide = self.width > self.height
         if self.wide:  # the words stand on the left
-            self.centre, self.span, self.down = (self.width - 1560, 1200), 1420, -930
+            self.centre, self.span, self.down = ((self.width + 1300) / 2, 1200), 1420, -930
         else:  # the words stand at the foot, higher up on a phone to stay clear of its buttons
             spare = self.height - 3200
             self.centre, self.span, self.down = (1200, 1270 + spare / 2), 2080, spare * (0.75 if spare > 1000 else 1)
