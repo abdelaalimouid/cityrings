@@ -39,7 +39,8 @@ def parse(argv):
     parser.add_argument("-m", "--mark", nargs=2, type=float, metavar=("LAT", "LON"), help="put a ring around a place, such as your home")
     parser.add_argument("-r", "--radius", type=float, metavar="KM",
                         help=f"kilometres from the centre to the side, 2 to 40 (default: fits the city, at most {WIDEST})")
-    parser.add_argument("-s", "--style", choices=STYLES, help="colours (default: ember)")
+    parser.add_argument("-s", "--style", choices=[*STYLES, "all"], metavar="STYLE",
+                        help=", ".join(STYLES) + ", or all to get one file of each (default: ember)")
     parser.add_argument("-c", "--colors", "--colours", metavar="LIST",
                         help="your own colours: the background, then two or more for the years, as in '#101820,#3b5fb5,#e9f99a'")
     parser.add_argument("-z", "--size", type=size, default="poster",
@@ -58,13 +59,12 @@ def parse(argv):
         parser.error("the year must be between 1986 and 2010, because the data runs from 1985 to 2015")
     if args.style and args.colors:
         parser.error("give a style or your own colours, not both")
-    args.look = args.style or "ember"
-    args.style = STYLES[args.look]
+    args.styles = STYLES if args.style == "all" else {args.style or "ember": STYLES[args.style or "ember"]}
     if args.colors:
         colors = re.split(r"[\s,]+", args.colors.strip())
         if len(colors) < 3 or not all(re.fullmatch(r"#?[0-9a-fA-F]{6}", c) for c in colors):
             parser.error("give at least three colours of six digits, such as '#101820,#3b5fb5,#e9f99a'")
-        args.look, args.style = "own", own_style(*("#" + c.lstrip("#") for c in colors))
+        args.styles = {"own": own_style(*("#" + c.lstrip("#") for c in colors))}
     ending = args.output.suffix.lower() if args.output else ".gif" if args.animate else ".png"
     if ending not in ENDINGS:
         parser.error("the output file must end in " + ", ".join(ENDINGS[:-1]) + " or " + ENDINGS[-1])
@@ -127,28 +127,33 @@ def run(args):
         print("The marked place was " + ("not built up by 2015" if not year else "built up by 1985" if year == 1985 else f"first built up in {year}"))
         mark = sheet.centre[0] + 1200 * east, sheet.centre[1] + 1200 * south
 
-    path = args.output or pathlib.Path(places.normalise(title).replace(" ", "-") + f"-{args.look}{args.ending}")
-    path.parent.mkdir(parents=True, exist_ok=True)
+    start = args.output or pathlib.Path(places.normalise(title).replace(" ", "-") or "poster")
+    start.parent.mkdir(parents=True, exist_ok=True)
+    named = args.output and len(args.styles) == 1
+    paths = {look: start if named else start.with_name(f"{start.stem}-{look}{args.ending}") for look in args.styles}
     if args.ending == ".csv":
-        write_csv(path, growth, radius)
+        paths = {"figures": start.with_suffix(".csv")}
+        write_csv(paths["figures"], growth, radius)
     else:
         reach = [part * radius for part in sheet.reach()]
         streets = read_streets(lat, lon, *reach)
         around, _ = read_circle(lat, lon, max(reach), min(SAMPLES, round(max(reach) * 2 / 0.025)))
         scene = Scene(sheet, radius, streets, around)
-        words = title, line, growth, radius, args.style
-        if args.ending == ".gif":
-            save_film(path, draw(scene, *words, mark=mark, animated=True))
-        elif args.ending == ".svg":
-            write_svg(path, scene, *words, mark=mark)
-        else:
-            draw(scene, *words, mark=mark).save(path, **(dict(dpi=(300, 300)) if args.ending == ".png" else dict(resolution=300)))
+        for look, path in paths.items():
+            words = title, line, growth, radius, args.styles[look]
+            if args.ending == ".gif":
+                save_film(path, draw(scene, *words, mark=mark, animated=True))
+            elif args.ending == ".svg":
+                write_svg(path, scene, *words, mark=mark)
+            else:
+                draw(scene, *words, mark=mark).save(path, **(dict(dpi=(300, 300)) if args.ending == ".png" else dict(resolution=300)))
 
     print(f"Map {2 * radius:g} km across" + ("" if args.radius else " (change it with --radius)"))
     print(growth.headline(radius))
     for warning in growth.warnings(radius):
         print(f"Note: {warning}")
-    print(f"Saved {path}")
+    for path in paths.values():
+        print(f"Saved {path}")
 
 
 def main(argv=None):
