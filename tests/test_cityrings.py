@@ -1,5 +1,5 @@
 """Offline tests: the tiles are small made-up ones, so nothing is downloaded."""
-import csv, re
+import csv, urllib.error
 from xml.etree import ElementTree
 
 import numpy as np
@@ -250,3 +250,16 @@ def test_csv_adds_up(world):
 def test_wrong_options_are_refused(options):
     with pytest.raises(SystemExit):
         parse(["Fes", *options])
+
+
+@pytest.mark.parametrize("cause, helps", [(OSError("no answer"), True), (urllib.error.HTTPError("", 503, "busy", {}, None), True),
+                                          (urllib.error.HTTPError("", 404, "not found", {}, None), False)])
+def test_when_the_data_server_is_down_the_website_is_named(tmp_path, monkeypatch, cause, helps):
+    def fail(url, say):
+        raise tiles.DownloadError("Could not download it") from cause
+
+    monkeypatch.setenv("CITYRINGS_CACHE", str(tmp_path))
+    monkeypatch.setattr(tiles, "fetch", fail)
+    with pytest.raises(tiles.DownloadError) as error:
+        tiles.download("0_0", lambda *_: None)
+    assert (tiles.WEBSITE in str(error.value)) == helps and not list(tmp_path.iterdir())

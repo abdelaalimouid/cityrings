@@ -10,6 +10,7 @@ import numpy as np
 import rasterio
 
 URL = "https://download.geoservice.dlr.de/WSF_EVO/files/"
+WEBSITE = "https://abdelaalimouid.github.io/cityrings/"
 PIXEL = 0.00026949458523585647  # degrees
 WAITS = (1, 2, 4, 8, 15)  # seconds between tries, for networks that drop out for a moment
 
@@ -62,7 +63,13 @@ def download(tile, say=print):
         say(f"Downloading data tile {tile} ...")
         path.parent.mkdir(parents=True, exist_ok=True)
         partial = path.with_suffix(f".{os.getpid()}.part")
-        partial.write_bytes(fetch(URL + path.name, say))
+        try:
+            partial.write_bytes(fetch(URL + path.name, say))
+        except DownloadError as error:
+            if getattr(error.__cause__, "code", None) is None or error.__cause__.code >= 500:
+                raise DownloadError("The server of the German Aerospace Center, which holds the years, does not answer. Try again later.\n"
+                                    f"The website does not need it and has the larger cities: {WEBSITE}\n({error})") from error
+            raise
         partial.replace(path)
     return path
 
