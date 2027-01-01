@@ -53,3 +53,14 @@ def test_cities_with_one_name_show_their_region():
               city("chengdu", "Chengdu", 0.8, country="China")]
     build_site.add_other_names(cities)
     assert [c["area"] for c in cities] == ["Jiangsu, China", "Anhui, China", "China"]
+
+
+def test_maps_keep_every_single_place(tmp_path, monkeypatch):
+    import build_site_data
+
+    years = np.zeros((1200, 1200), "uint16")
+    years[100, 100], years[500:600, 500:600], years[550, 550] = 2003, 1985, 2015  # lone cells, which smoothing would remove
+    monkeypatch.setattr(build_site_data, "read_circle", lambda *_: (years, years > 0))
+    build_site_data.save_map(30, 104, 10, tmp_path / "a.webp")
+    codes = np.asarray(Image.open(tmp_path / "a.webp").convert("L")) // 8
+    assert (np.where(codes > 0, codes.astype(int) + 1984, 0) == years).all()
