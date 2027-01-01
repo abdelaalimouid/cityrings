@@ -4,7 +4,7 @@
 :root { --wall: #e6e9ed; --ink: #14181f; --quiet: #525b68; --line: #aeb6c1; --paper: #fff; --mark: #c8322b; color-scheme: light; }
 
 * { box-sizing: border-box; margin: 0; }
-html { background: var(--wall); color: var(--ink); font: 450 1.0625rem/1.5 Figtree, system-ui, sans-serif; scroll-behavior: smooth; }
+html { background: var(--wall); color: var(--ink); font: 450 1.0625rem/1.5 Figtree, system-ui, sans-serif; }
 body { padding: 0 clamp(1.25rem, 4vw, 4rem); max-width: 100rem; margin: 0 auto; }
 a { color: inherit; text-underline-offset: .2em; }
 a:hover { text-decoration-thickness: 2px; }
