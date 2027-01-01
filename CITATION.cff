@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: If you use Cityrings in your work, please cite it together with its data sources, which the README lists.
+title: "Cityrings: street maps coloured by the year each area was first built up"
+type: software
+authors:
+  - alias: abdelaalimouid
+repository-code: https://github.com/abdelaalimouid/cityrings
+url: https://abdelaalimouid.github.io/cityrings/
+license: MIT
+version: 1.0.0
