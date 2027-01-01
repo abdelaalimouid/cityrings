@@ -8,11 +8,10 @@ import rasterio
 
 from PIL import Image, ImageColor
 
-from city_growth import places, streets, tiles, water
+from city_growth import cli, places, streets, tiles
 from city_growth.cli import main, parse
-from city_growth.files import write_svg
 from city_growth.growth import Growth, fitting_radius
-from city_growth.poster import SIZES, STYLES, Sheet, colours, font, own_style
+from city_growth.poster import SIZES, STYLES, Scene, Sheet, colours, font, own_style
 
 
 def growth(by_1985, yearly, region=None):
@@ -28,7 +27,8 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setenv("CITY_GROWTH_CACHE", str(tmp_path))
     monkeypatch.setattr(tiles, "fetch", lambda url, say: pytest.fail(f"tried to download {url}"))
     monkeypatch.setattr(tiles, "existing_tiles", lambda: {"-2_-2", "-2_0", "0_-2", "0_0"})
-    monkeypatch.setattr(water, "_square", lambda col, row, say: np.full((2000, 2000), col < 360))  # sea in the west
+    lines = [np.array([[-4.0, y], [4.0, y]]) for y in (-3.0, 0.0, 3.0)]
+    monkeypatch.setattr(cli, "read_streets", lambda *_: [(1, lines), (streets.WATER, [np.array([[-4, -4], [-2, -4], [-2, -2.0], [-4, -4]])])])
     edge = 38  # the real tiles reach this many pixels over their border
     for name in tiles.existing_tiles():
         west, south = (int(part) for part in name.split("_"))
@@ -71,17 +71,17 @@ def test_length_of_a_degree():
 def test_ordinary_city():
     g = growth(600, [13, 14] * 15)
     assert g.old_until == 1985 and g.spike is None and not list(g.warnings(16))
-    assert g.headline() == "40% of the built-up area in this circle appeared after 1985."
+    assert g.headline(16) == "40% of the built-up area within 16 km appeared after 1985."
 
 
 def test_old_city_is_flagged():
     g = growth(9300, [23] * 30)
-    assert g.headline().startswith("Only 7%") and "one colour" in " ".join(g.warnings(16))
+    assert g.headline(16).startswith("Only 7%") and "one colour" in " ".join(g.warnings(16))
 
 
 def test_faulty_year_is_flagged():
     g = growth(3850, [3360, 540, 220] + [75] * 27)
-    assert g.spike[0] == 1986 and "the early years are not reliable" in g.headline()
+    assert g.spike[0] == 1986 and "the early years are not reliable" in g.headline(16)
 
 
 def test_building_boom_is_not_a_fault():
@@ -98,7 +98,7 @@ def test_one_big_project_in_a_small_town_is_not_a_fault():
 
 def test_gap_in_the_record_moves_the_first_date():
     g = growth(9380, [0] * 16 + [44] * 14)
-    assert g.old_until == 2001 and "after 2001. Earlier dates are missing." in g.headline()
+    assert g.old_until == 2001 and "after 2001. Earlier dates are missing." in g.headline(16)
 
 
 def test_new_town_is_not_a_gap():
@@ -144,22 +144,18 @@ def test_reading_a_street_tile():
     assert found[1][1][0].tolist() == [[0.25, 0.25], [0.5, 0.25], [0.5, 0.5], [0.25, 0.5], [0.25, 0.25]]
 
 
-def test_water_lies_on_the_same_points(world):
-    sea = water.read_water(0, 0, 10, 400)
-    assert sea[:, :200].all() and not sea[:, 200:].any()
-
-
-def test_water_that_cannot_be_read_does_not_stop_the_poster(world, monkeypatch, capsys):
-    def broken(*_):
-        raise rasterio.errors.RasterioIOError("no network")
-    monkeypatch.setattr(water, "_square", broken)
-    assert main(["0", "0", "--radius", "5", "-o", str(world / "dry.png")]) == 0
-    assert "sea and land look the same" in capsys.readouterr().out
+def test_streets_are_cut_where_the_year_changes():
+    years = np.full((200, 200), 1990, "uint16")
+    years[:, 100:] = 2010
+    line = np.column_stack((np.linspace(-0.95, 0.95, 39), np.zeros(39)))
+    scene = Scene(Sheet(SIZES["poster"]), 1, [(4, [line])], years)
+    assert [(code + 1984, len(points)) for _, code, points in scene.streets] in ([(1990, 20), (2010, 20)], [(1990, 21), (2010, 19)])
+    assert scene.streets[0][2][-1].tolist() == scene.streets[1][2][0].tolist()  # no gap at the cut
 
 
 @pytest.mark.parametrize("name", STYLES)
 def test_later_years_only_get_lighter_or_darker(name):
-    light = colours(STYLES[name])[1986:] @ [0.2126, 0.7152, 0.0722]
+    light = colours(STYLES[name])[2:] @ [0.2126, 0.7152, 0.0722]
     steps = np.diff(light)
     assert (steps > 0).all() or (steps < 0).all()
 
@@ -174,7 +170,7 @@ def test_animation_has_one_frame_for_each_date(world):
     out = world / "gulf.gif"
     assert main(["0", "0", "--radius", "5", "-o", str(out)]) == 0
     film = Image.open(out)
-    assert film.size == (720, 960) and film.n_frames >= 5  # years without change share a frame
+    assert film.size == (600, 800) and film.n_frames >= 5  # years without change share a frame
 
 
 def test_mistakes_give_one_clear_line(capsys):
@@ -192,7 +188,7 @@ def test_since_moves_the_line_between_old_and_new():
     years = np.repeat(np.array([1985, 1992, 2004], "uint16"), [50, 30, 20]).reshape(10, 10)
     growth = Growth(years, np.ones((10, 10), bool), since=1994)
     assert growth.old_until == 1994 and growth.after == pytest.approx(0.2)
-    assert growth.headline() == "20% of the built-up area in this circle is newer than 1994."
+    assert growth.headline(9) == "20% of the built-up area within 9 km is newer than 1994."
 
 
 def test_marked_place(world, capsys):
@@ -200,7 +196,7 @@ def test_marked_place(world, capsys):
     assert main(place + ["--mark", "0.01", "0.01"]) == 0
     assert "The marked place was" in capsys.readouterr().out
     assert main(place + ["--mark", "1", "1"]) == 1
-    assert "outside the circle" in capsys.readouterr().err
+    assert "too far from the centre" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("name", SIZES)
@@ -208,10 +204,10 @@ def test_every_size_keeps_the_words_on_the_sheet(name):
     growth = Growth(np.full((10, 10), 1999, "uint16"), np.ones((10, 10), bool))
     sheet = Sheet(SIZES[name])
     width, height = (side / sheet.unit for side in SIZES[name])
-    for kind, *item in sheet.words_and_boxes(STYLES["night"], growth, "A very long name for a small city " * 2, "x", 16, True, stamp=True):
+    for kind, *item in sheet.words_and_boxes(STYLES["ember"], growth, "A very long name for a small city " * 2, "x", 12):
         if kind == "text" and item[-1] == "ls":
             x, y, words, size, weight = item[:5]
-            assert 100 < x and x + font(100, weight).getlength(words) * size / 100 < width - 100 and 0 < y < height - 60
+            assert 100 < x and x + font(100, weight).getlength(words) * size / 100 < width - 100 and 0 < y < height - 20
 
 
 def test_own_colours_keep_the_words_readable():
@@ -222,22 +218,13 @@ def test_own_colours_keep_the_words_readable():
         assert (max(light) + 0.05) / (min(light) + 0.05) > 4  # large text needs 3
 
 
-def test_svg_layers_have_the_right_areas(tmp_path):
-    years, water, inside = np.zeros((1040, 1040), "uint16"), np.zeros((1040, 1040), bool), np.ones((1040, 1040), bool)
-    years[:520, :520], years[600:700, 600:800], years[620:640, 620:640], water[:, 900:] = 1985, 1993, 2014, True
-    write_svg(tmp_path / "a.svg", years, water, inside, "A & <B>", "x", Growth(years, inside), 16, STYLES["night"])
-    areas = {}
-    for path in ElementTree.parse(tmp_path / "a.svg").getroot().iter("{http://www.w3.org/2000/svg}path"):
-        rings = []
-        for ring in re.findall(r"M(\d+) (\d+)((?:[hv]-?\d+)+)z", path.get("d")):
-            x, y, area = int(ring[0]), int(ring[1]), 0
-            for way, by in re.findall(r"([hv])(-?\d+)", ring[2]):
-                x, y, area = (x + int(by), y, area) if way == "h" else (x, y + int(by), area + x * int(by))
-            area += x * (int(ring[1]) - y)  # back to the start
-            rings.append(abs(area) / 4)
-        areas[path.get("id")] = max(rings) - (sum(rings) - max(rings))  # the smaller rings are holes here
-    # Nothing is dated 1986 to 1992, which counts as a gap, so the first layer is named after its end.
-    assert areas == {"water": 140 * 1040, "built-by-1992": 520 * 520, "built-1993-1995": 100 * 200 - 400, "built-2011-2015": 400}
+def test_svg_has_a_layer_for_each_period(world):
+    out = world / "layers.svg"
+    assert main(["0", "0", "--radius", "5", "--title", "A & <B>", "-o", str(out)]) == 0
+    layers = {e.get("id"): e for e in ElementTree.parse(out).getroot().iter() if e.get("id")}
+    assert {"water", "streets-by-1985", "streets-1986-1990", "streets-2011-2015", "words"} <= set(layers)
+    drawn = [path.get("d") for name, layer in layers.items() if name.startswith("streets-") for path in layer]
+    assert len(drawn) >= 1 and sum(d.count("M") for d in drawn) >= 3  # every street is there
 
 
 def test_csv_adds_up(world):

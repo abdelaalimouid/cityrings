@@ -2,58 +2,48 @@
 import base64, csv, math
 from xml.sax.saxutils import escape
 
-import numpy as np
-from rasterio.features import shapes
-
 from .growth import FIRST, LAST
-from .poster import FONT, SIZES, Sheet, colours
+from .poster import FONT, colours
 
 
-def _outline(polygon, step):
-    """A polygon of grid lines as a short SVG path."""
-    path = ""
-    for ring in polygon["coordinates"]:
-        points = [(round(x * step), round(y * step)) for x, y in ring]
-        path += "M{} {}".format(*points[0])
-        for (x0, y0), (x1, y1) in zip(points, points[1:-1]):
-            path += f"h{x1 - x0}" if y0 == y1 else f"v{y1 - y0}"
-        path += "z"
-    return path
+def _path(points, closed=False):
+    points = [(round(x, 1), round(y, 1)) for x, y in points.tolist()]
+    return "M" + "L".join(f"{x:g} {y:g}" for x, y in points) + ("z" if closed else "")
 
 
-def write_svg(path, years, water, inside, title, subtitle, growth, radius_km, style, size=SIZES["poster"], mark=None):
-    """The poster with one layer for the water, one for the oldest part and one for every five years after it."""
-    sheet, old = Sheet(size), growth.old_until
-    every = len(years) // 1040  # two units to a square, about as fine as the data at the usual radius
-    years, water, inside = (a[every // 2::every, every // 2::every] for a in (years, water, inside))
-    step = 2080 / len(years)
+def write_svg(path, scene, title, subtitle, growth, radius_km, style, mark=None):
+    """The poster as lines, with one layer for the water, one for the oldest streets and one for every five years after them."""
+    sheet, old, table = scene.sheet, growth.old_until, colours(style, growth.old_until)
     ends = [old] + [year for year in range(1990, LAST + 1, 5) if year > old]
-    layer = np.where(years > 0, 2 + np.searchsorted(ends, years), np.where(water, 1, 0)).astype("int16")
-    paths = {}
-    for polygon, value in shapes(layer, mask=inside & (layer > 0), connectivity=4):
-        paths.setdefault(int(value), []).append(_outline(polygon, step))
-    table = colours(style, old)
-    names = {1: ("water", style["water"]), 2: (f"built-by-{old}", style["old"])}
-    for i, (before, end) in enumerate(zip(ends, ends[1:])):
-        names[i + 3] = f"built-{before + 1}-{end}", "#%02x%02x%02x" % tuple(table[(before + 1 + end) // 2])
-
-    width, height = (side / sheet.unit for side in size)
+    layers = [("streets-after-2015-or-rural", [0], style["rural"]), (f"streets-by-{old}", range(1, old - 1983), style["old"])]
+    for before, end in zip(ends, ends[1:]):
+        layers.append((f"streets-{before + 1}-{end}", range(before - 1983, end - 1983), "#%02x%02x%02x" % tuple(table[(before + 1 + end) // 2 - 1984])))
     font = base64.b64encode(FONT.read_bytes()).decode()
     with open(path, "w", encoding="utf8") as f:
-        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:g} {height:g}" width="{size[0] / 300 * 25.4:.1f}mm" '
-                f'height="{size[1] / 300 * 25.4:.1f}mm">\n<title>{escape(title)}</title>\n'
-                f"<style>@font-face{{font-family:Figtree;font-weight:300 900;src:url(data:font/ttf;base64,{font})}}</style>\n"
-                f'<rect id="page" width="100%" height="100%" fill="{style["page"]}"/>\n'
-                f'<g id="map" transform="translate({sheet.disc[0]:g} {sheet.disc[1]:g})" fill-rule="evenodd" shape-rendering="crispEdges">\n'
-                f'<circle id="land" cx="1040" cy="1040" r="1040" fill="{style["disc"]}"/>\n')
-        for value in sorted(paths):
-            name, colour = names[value]
-            f.write(f'<path id="{name}" fill="{colour}" d="{"".join(paths[value])}"/>\n')
+        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {sheet.width:g} {sheet.height:g}" width="{sheet.size[0] / 300 * 25.4:.1f}mm" '
+                f'height="{sheet.size[1] / 300 * 25.4:.1f}mm">\n<title>{escape(title)}</title>\n<defs><style>@font-face{{font-family:Figtree;'
+                f'font-weight:300 900;src:url(data:font/ttf;base64,{font})}}</style>\n'
+                + ('<linearGradient id="fade">' if sheet.wide else '<linearGradient id="fade" x2="0" y2="1">')
+                + "".join(f'<stop offset="{part:g}" stop-color="{style["page"]}" stop-opacity="{1 - solid if sheet.wide else solid:g}"/>'
+                          for part, solid in ((0, 0), (0.3, 0.2), (0.7, 0.77), (1, 0.97))) + "</linearGradient></defs>\n"
+                f'<rect id="page" width="100%" height="100%" fill="{style["page"]}"/>\n<g id="water" fill="{style["water"]}" stroke="none">\n')
+        f.write("".join(f'<path d="{_path(shape, True)}"/>\n' for shape in scene.water) + "</g>\n")
+        f.write(f'<g id="rivers" fill="none" stroke="{style["water"]}" stroke-width="9">\n' + "".join(f'<path d="{_path(r)}"/>\n' for r in scene.rivers) + "</g>\n")
+        for name, codes, colour in layers:
+            f.write(f'<g id="{name}" fill="none" stroke="{colour}" stroke-linecap="round" stroke-linejoin="round">\n')
+            for kind in range(5, -1, -1):
+                lines = "".join(_path(points) for k, code, points in scene.streets if k == kind and code in codes)
+                if lines:
+                    f.write(f'<path stroke-width="{scene.widths[kind]:.1f}" d="{lines}"/>\n')
+            f.write("</g>\n")
+        start = 1990 + sheet.down
+        fade = ('<rect width="1050" height="2400" fill="{0}"/><rect x="1050" width="1100" height="2400" fill="url(#fade)"/>' if sheet.wide else
+                f'<rect y="{start:g}" width="2400" height="430" fill="url(#fade)"/><rect y="{start + 430:g}" width="2400" height="{sheet.height - start - 430:g}" fill="{{0}}" opacity="0.97"/>')
+        f.write(f'<g id="space-for-words">{fade.format(style["page"])}</g>\n')
         if mark:
-            f.write('<circle id="mark" cx="{:.0f}" cy="{:.0f}" r="28" fill="none" stroke="{}" stroke-width="11" shape-rendering="auto"/>\n'.format(
-                *(1040 * (v + 1) for v in mark), style["ink"]))
-        f.write('</g>\n<g id="words" font-family="Figtree, sans-serif" shape-rendering="crispEdges" style="white-space:pre">\n')
-        for kind, *item in sheet.words_and_boxes(style, growth, title, subtitle, radius_km, water.any()):
+            f.write(f'<circle id="mark" cx="{mark[0]:.0f}" cy="{mark[1]:.0f}" r="30" fill="none" stroke="{style["ink"]}" stroke-width="12"/>\n')
+        f.write('<g id="words" font-family="Figtree, sans-serif" shape-rendering="crispEdges" style="white-space:pre">\n')
+        for kind, *item in sheet.words_and_boxes(style, growth, title, subtitle, radius_km):
             if kind == "box":
                 x0, y0, x1, y1, colour = item
                 f.write(f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{x1 - x0:.1f}" height="{y1 - y0:.1f}" fill="{colour}"/>\n')

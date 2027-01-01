@@ -68,7 +68,7 @@ class Growth:
             return FIRST + year, float(share)
         return None
 
-    def headline(self):
+    def headline(self, radius_km):
         """The line printed on the poster."""
         if self.spike:
             year, share = self.spike
@@ -76,10 +76,10 @@ class Growth:
             return f"{share:.0%} is dated {year} alone: {doubt} are not reliable here."
         few = "Only " if self.after < OLD_CITY else ""
         if self.old_until > self.known_from:
-            return f"{few}{self.after:.0%} of the built-up area in this circle is newer than {self.old_until}."
+            return f"{few}{self.after:.0%} of the built-up area within {radius_km:g} km is newer than {self.old_until}."
         if self.known_from > FIRST:
-            return f"{few}{self.after:.0%} of the built-up area appeared after {self.old_until}. Earlier dates are missing."
-        return f"{few}{self.after:.0%} of the built-up area in this circle appeared after {FIRST}."
+            return f"{few}{self.after:.0%} of the built-up area within {radius_km:g} km appeared after {self.old_until}. Earlier dates are missing."
+        return f"{few}{self.after:.0%} of the built-up area within {radius_km:g} km appeared after {FIRST}."
 
     def warnings(self, radius_km):
         """What the person making the poster should know."""
