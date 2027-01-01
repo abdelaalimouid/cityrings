@@ -106,8 +106,8 @@ class Sheet:
             size = min(size, widest / font(100, weight).getlength(words) * 100)
             return "text", x, y(height), words, size, weight, colour, anchor
 
-        yield text(left - 6, 2560, title, 250, 800, ink)
-        yield text(left, 2655, subtitle, 58, 500, quiet)
+        yield text(left - 6, 2540, title, 250, 800, ink)
+        yield text(left, 2664, subtitle, 58, 500, quiet)
 
         # A skyline with one building for each year, after a block for everything older.
         block, start = span * 0.11, left + span * 0.12
