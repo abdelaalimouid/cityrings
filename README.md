@@ -1,7 +1,9 @@
 <p align="center"><a href="https://abdelaalimouid.github.io/cityrings/"><img src="docs/banner.jpg" alt="Cityrings: a street map of Chengdu, blue in the old centre and turning red, orange and yellow towards the newest streets"></a></p>
 
+<h1 align="center">Cityrings: map posters that show how your city grew</h1>
+
 <p align="center">
-  <b>Map posters that show how your city grew.</b><br>
+  A free map poster generator, in the browser and on the command line.<br>
   Every street is coloured by the year its area was first built up. Any place on Earth, free, no account, no API key.
 </p>
 
