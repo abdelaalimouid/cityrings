@@ -66,7 +66,7 @@ def row(city, rank, root):
 
 def main(data, out):
     data, out = pathlib.Path(data), pathlib.Path(out)
-    cities = sorted((json.loads(f.read_text()) for f in data.glob("*.json")), key=lambda c: -c["population"])
+    cities = sorted((json.loads(f.read_text(encoding="utf8")) for f in data.glob("*.json")), key=lambda c: -c["population"])
     add_other_names(cities)
     fair = sorted((c for c in cities if not c["fault"] and c["old"] == 1985), key=lambda c: -c["after"])
     rank = {c["slug"]: i for i, c in enumerate(fair, 1)}
@@ -78,7 +78,7 @@ def main(data, out):
     shutil.copy(FONT, out)
     shutil.copy(FONT.with_name("Figtree-OFL.txt"), out)
     (out / ".nojekyll").touch()
-    (out / "cities.json").write_text(json.dumps(cities, ensure_ascii=False, separators=(",", ":")))
+    (out / "cities.json").write_text(json.dumps(cities, ensure_ascii=False, separators=(",", ":")), encoding="utf8")
     with ProcessPoolExecutor(6) as pool:
         jobs = []
         for city in cities:
@@ -87,7 +87,7 @@ def main(data, out):
         for job in jobs:
             job.result()
 
-    template = string.Template((ROOT / "site" / "index.html").read_text())
+    template = string.Template((ROOT / "site" / "index.html").read_text(encoding="utf8"))
     style = STYLES["night"]
     shared = dict(
         vars="; ".join(f"--{k}:{style[k]}" for k in ("page", "disc", "water", "old", "ink", "quiet")) + f"; --mark:{style['ramp'][2]}; --scheme:dark",
@@ -101,7 +101,7 @@ def main(data, out):
             image=f"{SITE}previews/{city['slug']}.jpg", **{k: more.pop(k) for k in ("title", "description", "heading", "url")}).items()}
         embedded = json.dumps(city, ensure_ascii=False).replace("<", "\\u003c")
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(template.substitute(shared, root=root, city=embedded, **safe, **more))
+        path.write_text(template.substitute(shared, root=root, city=embedded, **safe, **more), encoding="utf8")
 
     left_out = len(cities) - len(fair)
     home = next(c for c in cities if c["slug"] == HOME)
@@ -111,7 +111,7 @@ def main(data, out):
           description=f"Type a city and watch it spread from 1985 to 2015, from satellite data. {len(cities)} cities, free posters and videos to save.",
           ranking_title="Which cities grew the most", ranking_start=1,
           ranking_text=f"The share of today's built-up area, inside the circle on each map, that was first built up after 1985. "
-                       f"{left_out} cities are left out of this list because their early satellite images are missing or faulty.",
+                       f"Cities whose early satellite images are missing or faulty are left out ({left_out}).",
           ranking="\n".join(row(c, rank[c["slug"]], "./") for c in fair), ranking_after="")
     for city in cities:
         name, place = city["name"], rank.get(city["slug"])

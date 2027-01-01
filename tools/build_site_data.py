@@ -83,7 +83,7 @@ def make(slug, place, folder):
     (folder / f"{slug}.json").write_text(json.dumps(dict(
         slug=slug, name=place.name, country=place.country, lat=round(place.lat, 4), lon=round(place.lon, 4), radius=radius,
         population=place.population, old=growth.old_until, after=round(growth.after, 4), fault=bool(growth.spike),
-        note=growth.headline(), water=bool(water.any())), ensure_ascii=False))
+        note=growth.headline(), water=bool(water.any())), ensure_ascii=False), encoding="utf8")
     return f"made {slug}"
 
 
