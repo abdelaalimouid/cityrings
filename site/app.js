@@ -76,7 +76,7 @@ function describe() {
   input.value = city.name;
   fitName();
   $("heading").textContent = other ? `How ${city.name} grew from 1985 to 2015` : opening[0];
-  document.title = other ? `How ${city.name} grew, 1985 to 2015: street map coloured by year` : opening[1];
+  document.title = other ? `${city.name} map poster: how the city grew from 1985 to 2015` : opening[1];
   $("since").replaceChildren(...Array.from({ length: 2011 - city.old }, (_, i) => new Option(city.old + i, city.old + i)));
   $("since").value = Math.min(2010, from());
 }
