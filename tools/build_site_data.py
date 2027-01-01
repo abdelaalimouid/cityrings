@@ -1,10 +1,12 @@
-"""Prepare the city files for the website: python tools/build_site_data.py <folder> [number of cities]
+"""Prepare the city files for the website.
+
+    python tools/build_site_data.py <folder> 300000        every city with at least so many people
 
 Each city becomes a small grey picture of 8 * (years after 1984, or 0 if never built up) and a file
 with its figures. The browser adds the streets itself. It can be stopped and started again: finished
 cities are skipped.
 """
-import collections, io, json, pathlib, sys, zipfile
+import collections, io, itertools, json, pathlib, sys, zipfile
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -16,7 +18,7 @@ from cityrings.growth import Growth, fitting_radius
 from cityrings.tiles import download, existing_tiles, fetch, km_per_degree, read_circle, tiles_for
 from cityrings.poster import Scene
 
-SIZE, REACH, WIDEST, PER_COUNTRY = 1200, 1.95, 12, 14  # REACH as in site/app.js
+SIZE, REACH, WIDEST, APART = 1200, 1.95, 12, 20  # REACH as in site/app.js; APART: km between two centres
 CENTRES = {"Dubai": (25.17, 55.24), "Casablanca": (33.55, -7.58), "Singapore": (1.33, 103.82)}  # better views
 WANTED = """Casablanca;Rabat;Marrakech;Fes;Tangier;Agadir;Meknes;Oujda;Tetouan, Morocco;Kenitra;Nador;Chengdu;Dubai;Hanoi;
 Las Vegas;Bengaluru;Shenzhen;Austin;Phoenix;Atlanta;Houston;Dallas;Denver;Seattle;San Francisco;Los Angeles;San Diego;
@@ -35,32 +37,37 @@ def best_match(name):
     return places.search(name.strip())[0]
 
 
-def choose(limit):
-    """Cities people ask for first, then capitals and the largest of each country, none too close together."""
+def choose(people):
+    """Cities people ask for first, then capitals, then by size, none too close together."""
     with zipfile.ZipFile(io.BytesIO(fetch("https://download.geonames.org/export/dump/cities15000.zip"))) as z:
         rows = [line.split("\t") for line in z.read("cities15000.txt").decode("utf8").splitlines()]
     capitals = {(row[1], row[8]) for row in rows if row[7] == "PPLC"}
     everywhere = [place for place, _ in places._rows()]
     with ProcessPoolExecutor(6) as pool:
         first = list(pool.map(best_match, WANTED.split(";"), chunksize=4))
-    order = first + [p for p in everywhere if (p.name, p.code) in capitals and p.population > 150_000] + everywhere
-    chosen, count = {}, collections.Counter()
-    for place in order:
-        shown = places.normalise(place.name)
-        slug = (shown if shown.isascii() else places.normalise(place.ascii_name)).replace(" ", "-")
-        wanted = len(chosen) < len(first)
-        if not wanted and count[place.code] >= PER_COUNTRY:
+    chosen, squares = {}, collections.defaultdict(list)
+    for place in first + [p for p in everywhere if (p.name, p.code) in capitals] + [p for p in everywhere if p.population >= people]:
+        square = int(place.lat // 0.2), int(place.lon // 0.5)
+        near = [p for i in range(-1, 2) for j in range(-3, 4) for p in squares[square[0] + i, square[1] + j]]
+        if any(places.distance_km(place.lat, place.lon, p.lat, p.lon) < APART for p in near):
             continue
-        if any(places.distance_km(place.lat, place.lon, p.lat, p.lon) < 20 for p in chosen.values()):
-            continue
-        if slug in chosen:  # two cities with one name, such as San Jose
-            slug += "-" + places.normalise(place.country).replace(" ", "-")
-        centre = CENTRES.get(place.name, (place.lat, place.lon))
-        chosen[slug] = place._replace(lat=centre[0], lon=centre[1])
-        count[place.code] += 1
-        if len(chosen) >= limit:
-            break
+        squares[square].append(place)
+        chosen[slug_of(place, chosen)] = centred(place)
     return chosen
+
+
+def slug_of(place, taken):
+    """The address of its page. Two cities with one name, such as San Jose, get their country or a number."""
+    shown = places.normalise(place.name)
+    slug = (shown if shown.isascii() else places.normalise(place.ascii_name)).replace(" ", "-")
+    country = places.normalise(place.country).replace(" ", "-")
+    names = itertools.chain([slug, f"{slug}-{country}"], (f"{slug}-{country}-{i}" for i in itertools.count(2)))
+    return next(name for name in names if name not in taken)
+
+
+def centred(place):
+    lat, lon = CENTRES.get(place.name, (place.lat, place.lon))
+    return place._replace(lat=lat, lon=lon)
 
 
 def tiles_of(place):
@@ -87,11 +94,11 @@ def make(slug, place, folder):
 
 
 if __name__ == "__main__":
-    folder = pathlib.Path(sys.argv[1])
+    folder, wanted = pathlib.Path(sys.argv[1]), sys.argv[2]
     folder.mkdir(parents=True, exist_ok=True)
-    chosen = choose(int(sys.argv[2]) if len(sys.argv) > 2 else 300)
-    todo = {slug: p for slug, p in chosen.items() if not (folder / f"{slug}.json").exists()}
-    print(len(chosen), "cities,", len(todo), "to make", flush=True)
+    made = {f.stem for f in folder.glob("*.json")}
+    todo = {slug: place for slug, place in choose(int(wanted)).items() if slug not in made}
+    print(len(made), "cities are ready,", len(todo), "to make", flush=True)
     with ProcessPoolExecutor(4) as makers:
         jobs = []
         for slug, place in todo.items():
