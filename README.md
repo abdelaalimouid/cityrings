@@ -90,6 +90,7 @@ cityrings "Mexico City"
 ```
 
 The first poster of a region takes longer, because it downloads a few small data files and keeps them.
+If the server with the years is down, the command uses the ready maps of the website, which cover 1,674 cities and are slightly coarser.
 
 ## What people make with it
 
