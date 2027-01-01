@@ -18,6 +18,7 @@ from cityrings.streets import read_streets
 SITE = "https://abdelaalimouid.github.io/cityrings/"
 REPOSITORY = "https://github.com/abdelaalimouid/cityrings"
 HOME = "chengdu"
+WORKERS = 2  # each needs up to 1 GB of memory
 FEATURED = {"chengdu", "dubai", "casablanca", "las-vegas", "istanbul", "singapore", "paris", "new-york", "london", "bengaluru", "shanghai", "marrakech"}
 REACH = 1.95  # of the maps, in radii: as in build_site_data.py
 
@@ -94,13 +95,15 @@ def main(data, out):
     (out / ".nojekyll").touch()
     light = [{k: c[k] for k in ("slug", "name", "country", "also", "lat", "lon", "radius", "population")} for c in cities]
     (out / "cities.json").write_text(json.dumps(light, ensure_ascii=False, separators=(",", ":")), encoding="utf8")
-    with ProcessPoolExecutor(6) as pool:
+    with ProcessPoolExecutor(WORKERS) as pool:
         jobs = []
         for city in cities:
             source, target = data / f"{city['slug']}.webp", out / "previews" / f"{city['slug']}.jpg"
-            shutil.copy(source, out / "maps")
-            shutil.copy(source.with_suffix(".json"), out / "maps")
-            jobs.append(pool.submit(preview, city, source, target))
+            if data.resolve() != (out / "maps").resolve():
+                shutil.copy(source, out / "maps")
+                shutil.copy(source.with_suffix(".json"), out / "maps")
+            if not target.exists() or target.stat().st_mtime < source.stat().st_mtime:
+                jobs.append(pool.submit(preview, city, source, target))
         for job in jobs:
             job.result()
 
