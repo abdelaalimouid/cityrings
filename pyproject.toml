@@ -1,19 +1,21 @@
 [build-system]
-requires = ["hatchling>=1.27"]
+requires = ["hatchling>=1.27", "hatch-fancy-pypi-readme>=24.1"]
 build-backend = "hatchling.build"
 
 [project]
 name = "cityrings"
 version = "1.0.0"
 description = "Map posters that show how your city grew: every street coloured by the year its area was first built up."
-readme = "README.md"
+dynamic = ["readme"]
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE", "cityrings/data/Figtree-OFL.txt"]
 authors = [{ name = "abdelaalimouid" }]
 keywords = ["map", "poster", "map poster", "city", "city map", "wall art", "wallpaper", "openstreetmap", "urban growth", "urbanization", "satellite", "timelapse", "gis", "data visualization"]
 classifiers = [
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Topic :: Multimedia :: Graphics",
     "Topic :: Scientific/Engineering :: GIS",
@@ -31,6 +33,15 @@ cityrings = "cityrings.cli:main"
 
 [dependency-groups]
 dev = ["pytest", "pytest-xdist", "ruff"]
+
+# The README on PyPI: pictures and links need their full address there.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+fragments = [{ path = "README.md" }]
+substitutions = [
+    { pattern = '(src="|\]\()(docs/)', replacement = '\1https://raw.githubusercontent.com/abdelaalimouid/cityrings/main/\2' },
+    { pattern = '(href="|\]\()(?!https?:|#)', replacement = '\1https://github.com/abdelaalimouid/cityrings/blob/main/' },
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["cityrings"]
