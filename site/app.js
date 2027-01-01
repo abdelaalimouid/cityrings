@@ -1,6 +1,6 @@
 // The page: choosing a city, moving the map, playing the years and saving files. poster.js does the drawing.
 import { kmPerDegree } from "./streets.js";
-import { FACE, buildScene, dark, layout, makePainter, ownStyle } from "./poster.js";
+import { FACE, buildScene, dark, layout, makePainter, ownStyle, toPdf, toSvg } from "./poster.js";
 
 const $ = id => document.getElementById(id);
 const root = new URL(document.documentElement.dataset.root, location.href).href;
@@ -405,7 +405,7 @@ async function savePicture(type, ending) {
   makePainter(sheet, scene, poster, STYLES[look])(LAST);
   const blob = await new Promise(done => sheet.toBlob(done, type, .95));
   if (!blob) return say("This browser cannot make so large a picture. Choose a smaller size.");
-  save(blob, ending);
+  save(ending === "pdf" ? await toPdf(blob, [sheet.width, sheet.height]) : blob, ending);
 }
 
 async function saveVideo() {
@@ -433,6 +433,8 @@ async function saveVideo() {
 
 const savers = {
   png: () => savePicture("image/png", "png"),
+  pdf: () => savePicture("image/jpeg", "pdf"),
+  svg: async () => save(new Blob([await toSvg(scene, poster, STYLES[look], size(), root + "Figtree.ttf")], { type: "image/svg+xml" }), "svg"),
   video: saveVideo,
 };
 

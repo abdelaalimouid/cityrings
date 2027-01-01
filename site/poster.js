@@ -211,3 +211,65 @@ export function makePainter(canvas, scene, poster, style, plain = false) { // pl
     }
   };
 }
+
+// Files
+
+export async function toSvg(scene, poster, style, size, fontUrl) { // in layers: water, parks, and the streets of every five years
+  const sheet = layout(size), table = colours(style, poster.old), old = poster.old - 1984, [cx, cy] = sheet.centre, scale = 1200 / poster.view.radius;
+  const safe = text => String(text).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  const font = await fetch(fontUrl).then(r => r.blob()).then(blob => new Promise(done => {
+    const reader = new FileReader();
+    reader.onload = () => done(reader.result.split(",")[1]);
+    reader.readAsDataURL(blob);
+  }));
+  const ends = [old, ...[6, 11, 16, 21, 26, 31].filter(code => code > old)];
+  const layers = [["streets-after-2015-or-rural", 0, 0, style.rural], [`streets-by-${poster.old}`, 1, old, style.old],
+    ...ends.slice(1).map((end, i) => [`streets-${ends[i] + 1985}-${end + 1984}`, ends[i] + 1, end, table[Math.floor((ends[i] + 1 + end) / 2)]])];
+  const within = (list, from, to) => list.filter(({ code }) => code >= from && code <= to);
+  const fade = sheet.wide ? [1050, 0, 1100, 2400] : [0, 1990 + sheet.down, 2400, 430];
+  const stops = [0, .3, .7, 1].map((at, i) => `<stop offset="${at}" stop-color="${style.page}" stop-opacity="${sheet.wide ? [.97, .77, .2, 0][i] : [0, .2, .77, .97][i]}"/>`).join("");
+  const solid = sheet.wide ? [0, 0, 1050, 2400] : [0, fade[1] + 430, 2400, sheet.height - fade[1] - 430];
+  const box = ([x, y, width, height], fill) => `<rect x="${x}" y="${y}" width="${width}" height="${height}" ${fill}/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sheet.width} ${sheet.height}" width="${size[0] / 300 * 25.4}mm" height="${size[1] / 300 * 25.4}mm">
+<title>${safe(poster.title)}</title>
+<defs><style>@font-face{font-family:Figtree;font-weight:300 900;src:url(data:font/ttf;base64,${font})}</style>
+<linearGradient id="fade" ${sheet.wide ? "" : 'x2="0" y2="1"'}>${stops}</linearGradient></defs>
+<rect id="page" width="100%" height="100%" fill="${style.page}"/>
+<path id="park" fill="${style.park}" d="${scene.parks.d}"/>
+<path id="water" fill="${style.water}" d="${scene.water.d}"/>
+<path id="rivers" fill="none" stroke="${style.water}" stroke-width="9" d="${scene.rivers.d}"/>
+${layers.map(([name, from, to, colour]) => `<g id="${name}" fill="none" stroke="${colour}" stroke-linecap="round" stroke-linejoin="round">
+<path fill="${colour}" stroke="none" opacity=".72" d="${within(scene.buildings, from, to).map(b => b.d).join("")}"/>
+${[5, 4, 3, 2, 1, 0].map(kind => `<path stroke-width="${scene.widths[kind].toFixed(1)}" d="${within(scene.streets, from, to).filter(s => s.kind === kind).map(s => s.d).join("")}"/>`).join("\n")}
+</g>`).join("\n")}
+<g id="space-for-words">${box(solid, `fill="${style.page}" opacity=".97"`)}${box(fade, 'fill="url(#fade)"')}</g>
+${poster.mark ? `<circle id="mark" cx="${cx + (poster.mark[0] - poster.view.x) * scale}" cy="${cy + (poster.mark[1] - poster.view.y) * scale}" r="30" fill="none" stroke="${style.ink}" stroke-width="12"/>` : ""}
+<g id="words" font-family="Figtree, sans-serif" shape-rendering="crispEdges" style="white-space:pre">
+${[...wordsAndBoxes(sheet, style, table, poster, 31)].map(item => item.text === undefined ? box([item.x, item.y, item.width, item.height], `fill="${item.colour}"`)
+    : `<text x="${item.x}" y="${item.y}" font-size="${item.size}" font-weight="${item.weight}" fill="${item.colour}" text-anchor="${item.anchor}">${safe(item.text)}</text>`).join("\n")}
+</g>
+</svg>
+`;
+}
+
+export async function toPdf(jpeg, [width, height]) { // one page with the picture, at 300 dots per inch
+  const [w, h] = [width, height].map(side => (side * 72 / 300).toFixed(2)), picture = new Uint8Array(await jpeg.arrayBuffer()), parts = [], places = [];
+  const place = `q ${w} 0 0 ${h} 0 0 cm /I Do Q`;
+  let at = 0;
+  const write = part => { parts.push(part); at += part.length; }; // all text here is plain ASCII, one byte a letter
+  const object = (head, data) => {
+    places.push(at);
+    write(`${places.length} 0 obj\n${head}\n`);
+    if (data) { write("stream\n"); write(data); write("\nendstream\n"); }
+    write("endobj\n");
+  };
+  write("%PDF-1.4\n");
+  object("<< /Type /Catalog /Pages 2 0 R >>");
+  object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  object(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /I 4 0 R >> >> /Contents 5 0 R >>`);
+  object(`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${picture.length} >>`, picture);
+  object(`<< /Length ${place.length} >>`, place);
+  const table = at;
+  write(`xref\n0 6\n0000000000 65535 f \n${places.map(p => `${String(p).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${table}\n%%EOF\n`);
+  return new Blob(parts, { type: "application/pdf" });
+}
