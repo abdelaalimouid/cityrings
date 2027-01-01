@@ -46,7 +46,8 @@ def choose(limit):
     order = first + [p for p in everywhere if (p.name, p.code) in capitals and p.population > 150_000] + everywhere
     chosen, count = {}, collections.Counter()
     for place in order:
-        slug = places.normalise(place.ascii_name).replace(" ", "-")
+        shown = places.normalise(place.name)
+        slug = (shown if shown.isascii() else places.normalise(place.ascii_name)).replace(" ", "-")
         wanted = len(chosen) < len(first)
         if not wanted and count[place.code] >= PER_COUNTRY:
             continue
@@ -81,7 +82,7 @@ def make(slug, place, folder):
     values[~inside] = 0
     Image.fromarray((values * 4).astype("uint8")).save(folder / f"{slug}.png", optimize=True)
     (folder / f"{slug}.json").write_text(json.dumps(dict(
-        slug=slug, name=place.name, country=place.country, lat=round(place.lat, 4), lon=round(place.lon, 4), radius=radius,
+        slug=slug, list_name=place.ascii_name, name=place.name, country=place.country, lat=round(place.lat, 4), lon=round(place.lon, 4), radius=radius,
         population=place.population, old=growth.old_until, after=round(growth.after, 4), fault=growth.spike[0] if growth.spike else 0,
         note=growth.headline(), water=bool(water.any()), shares=[round(float(share), 4) for share in growth.shares]), ensure_ascii=False), encoding="utf8")
     return f"made {slug}"
