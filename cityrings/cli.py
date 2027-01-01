@@ -2,11 +2,12 @@
 import argparse, pathlib, re, sys
 
 import numpy as np
+from PIL import features
 
 from . import places
 from .files import write_csv, write_svg
 from .growth import Growth, fitting_radius
-from .poster import SIZES, STYLES, Scene, Sheet, can_draw, draw, own_style, save_film
+from .poster import SIZES, STYLES, Scene, Sheet, can_draw, draw, own_style, save_film, use_font
 from .streets import read_streets
 from .tiles import DownloadError, km_per_degree, read_circle
 
@@ -46,6 +47,7 @@ def parse(argv):
                         + ", or any other width and height in pixels, as in 5400x7200 (default: poster)")
     parser.add_argument("-t", "--title", help="title on the poster (default: the city's name)")
     parser.add_argument("-l", "--line", help="the line below the title (default: country and position)")
+    parser.add_argument("-f", "--font", metavar="FILE", help="a .ttf or .otf font for all words, such as one with Japanese letters")
     parser.add_argument("-a", "--animate", action="store_true", help="make a GIF in which the city grows year by year")
     parser.add_argument("-o", "--output", type=pathlib.Path, metavar="FILE",
                         help="file to write: .png, .pdf, .svg (in layers), .gif (animated) or .csv (yearly figures)")
@@ -68,6 +70,12 @@ def parse(argv):
         parser.error("the output file must end in " + ", ".join(ENDINGS[:-1]) + " or " + ENDINGS[-1])
     if args.animate and ending != ".gif":
         parser.error("an animation must be written to a .gif file")
+    if args.font:
+        try:
+            use_font(args.font)
+            can_draw("a")
+        except OSError:
+            parser.error(f"{args.font} is not a font that can be read")
     args.ending = ending
     return args
 
@@ -85,12 +93,21 @@ def find(words, radius_km):
     return matches[0].lat, matches[0].lon, matches[0]
 
 
+def check(words, ending):
+    if not can_draw(words):
+        raise places.NotFound(f'The font does not have every letter of "{words}". Give one that does with --font, such as a Noto Sans file from Google Fonts.')
+    if ending != ".svg" and not features.check("raqm") and re.search("[\u0590-\u08ff\u0900-\u0dff]", words):
+        raise places.NotFound(f'Joining the letters of "{words}" needs the Raqm library, which is missing here. Write an .svg file instead.')
+
+
 def run(args):
     lat, lon, place = find(args.place, args.radius or WIDEST)
     print(f"{place or 'No city nearby'} ({lat:.2f}, {lon:.2f})")
     position = f"{abs(lat):.2f}° {'N' if lat >= 0 else 'S'}   {abs(lon):.2f}° {'E' if lon >= 0 else 'W'}"
     title = args.title or (place and (place.name if can_draw(place.name) else place.ascii_name)) or "Here"
     line = args.line or (f"{place.country}   {position}" if place and place.country != title else position)
+    for words in (title, line):
+        check(words, args.ending)
 
     around = read_circle(lat, lon, WIDEST, 1000)
     radius = args.radius or fitting_radius(around[0], WIDEST)
