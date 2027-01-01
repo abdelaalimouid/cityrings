@@ -9,6 +9,7 @@ from .tiles import cache_dir, fetch, km_per_degree
 SOURCE = "https://tiles.openfreemap.org/planet"
 ZOOM = 13  # the first zoom level that holds every residential street
 CLOSE = 5  # km: maps narrower than twice this use one level more, which has every building
+WIDE = 32  # km: wider maps use one level less, which keeps every download far below the limits of the service (3000 files, 50 MB)
 CLASSES = {"motorway": 0, "trunk": 0, "primary": 1, "secondary": 2, "tertiary": 3, "minor": 4, "busway": 4, "rail": 5, "transit": 5}
 WATER, WATERWAY, PARK, BUILDING = 6, 7, 8, 9
 ONLY = {WATERWAY: ("river", "canal"), PARK: ("grass", "wood")}
@@ -103,7 +104,7 @@ def read_streets(lat, lon, left, top, right, bottom, say=print):
     """Everything in a rectangle, measured in km from a centre: [(class, [points, ...])], with points in km east and south."""
     north, east = km_per_degree(lat)
     sides = left + right, top + bottom
-    zoom = ZOOM + 1 if min(sides) <= 2 * CLOSE else ZOOM
+    zoom = ZOOM + 1 if min(sides) <= 2 * CLOSE else ZOOM if max(sides) <= 2 * WIDE else ZOOM - 1
     count = 2 ** zoom
     column = lambda lon: (lon + 180) / 360 * count
     row = lambda lat: (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * count
