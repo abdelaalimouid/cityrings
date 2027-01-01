@@ -1,4 +1,4 @@
-"""Streets, railways and water as lines and shapes, from OpenStreetMap through the OpenFreeMap tiles."""
+"""Streets, railways, water and parks as lines and shapes, from OpenStreetMap through the OpenFreeMap tiles."""
 import gzip, json, math, os
 from concurrent.futures import ThreadPoolExecutor
 
@@ -9,7 +9,8 @@ from .tiles import cache_dir, fetch, km_per_degree
 SOURCE = "https://tiles.openfreemap.org/planet"
 ZOOM = 13  # the first zoom level that holds every residential street
 CLASSES = {"motorway": 0, "trunk": 0, "primary": 1, "secondary": 2, "tertiary": 3, "minor": 4, "busway": 4, "rail": 5, "transit": 5}
-WATER, WATERWAY = 6, 7
+WATER, WATERWAY, PARK = 6, 7, 8
+ONLY = {WATERWAY: ("river", "canal"), PARK: ("grass", "wood")}
 WIDTHS = (11, 8, 6, 4, 2.1, 1.5)  # of the lines on a poster 24 km across, for classes 0 to 5
 
 
@@ -66,7 +67,7 @@ def _lines(geometry):
 
 
 def read_tile(data):
-    """[(class, points in tile units from 0 to 1)] for what the poster draws."""
+    """[(class, [points in tile units from 0 to 1, ...])] for what the poster draws."""
     found = []
     for number, layer in _fields(data):
         if number != 3:
@@ -83,14 +84,14 @@ def read_tile(data):
                 values.append(next(((v.decode() if k == 1 else v) for k, v in _fields(value)), None))
             elif n == 5:
                 extent = value
-        if name not in ("transportation", "water", "waterway"):
+        if name not in ("transportation", "water", "waterway", "landcover"):
             continue
         for feature in features:
             parts = dict(_fields(feature))
             tags = _numbers(parts.get(2, b""))
             about = {keys[k]: values[v] for k, v in zip(tags[::2], tags[1::2])}
-            kind = WATER if name == "water" else WATERWAY if name == "waterway" else CLASSES.get(about.get("class"))
-            if kind is None or about.get("brunnel") == "tunnel" or (kind == WATERWAY and about.get("class") not in ("river", "canal")):
+            kind = {"water": WATER, "waterway": WATERWAY, "landcover": PARK}.get(name, CLASSES.get(about.get("class")))
+            if kind is None or about.get("brunnel") == "tunnel" or about.get("class") not in ONLY.get(kind, (about.get("class"),)):
                 continue
             lines = _lines(_numbers(parts[4]))
             found.append((kind, [np.array(line, float) / extent for line in lines if len(line) > 1]))

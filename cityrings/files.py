@@ -26,8 +26,9 @@ def write_svg(path, scene, title, subtitle, growth, radius_km, style, mark=None)
                 + ('<linearGradient id="fade">' if sheet.wide else '<linearGradient id="fade" x2="0" y2="1">')
                 + "".join(f'<stop offset="{part:g}" stop-color="{style["page"]}" stop-opacity="{1 - solid if sheet.wide else solid:g}"/>'
                           for part, solid in ((0, 0), (0.3, 0.2), (0.7, 0.77), (1, 0.97))) + "</linearGradient></defs>\n"
-                f'<rect id="page" width="100%" height="100%" fill="{style["page"]}"/>\n<g id="water" fill="{style["water"]}" stroke="none">\n')
-        f.write("".join(f'<path d="{_path(shape, True)}"/>\n' for shape in scene.water) + "</g>\n")
+                f'<rect id="page" width="100%" height="100%" fill="{style["page"]}"/>\n')
+        for name, shapes in (("park", scene.parks), ("water", scene.water)):
+            f.write(f'<g id="{name}" fill="{style[name]}" stroke="none">\n' + "".join(f'<path d="{_path(shape, True)}"/>\n' for shape in shapes) + "</g>\n")
         f.write(f'<g id="rivers" fill="none" stroke="{style["water"]}" stroke-width="9">\n' + "".join(f'<path d="{_path(r)}"/>\n' for r in scene.rivers) + "</g>\n")
         for name, codes, colour in layers:
             f.write(f'<g id="{name}" fill="none" stroke="{colour}" stroke-linecap="round" stroke-linejoin="round">\n')
