@@ -57,7 +57,7 @@ function note(shares) {
   if (city.fault > year || (whole() && year === city.old)) return city.note;
   if (!all) return "Nothing was built up here by 2015.";
   const after = shares.slice(year - 1984).reduce((a, b) => a + b, 0), area = `of the built-up area within ${Number(view.radius.toFixed(1))} km`;
-  const share = `${after < .2 ? "Only " : ""}${after > 0 && after < .01 ? "1% or less" : Math.round(100 * after) + "%"}`;
+  const share = after > 0 && after < .01 ? "Less than 1%" : `${after < .2 ? "Only " : ""}${Math.round(100 * after)}%`;
   return year === city.old ? `${share} ${area} appeared after ${year}.${city.old > 1985 ? " Earlier dates are missing." : ""}` : `${share} ${area} is newer than ${year}.`;
 }
 
