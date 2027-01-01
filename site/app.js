@@ -317,7 +317,7 @@ addEventListener("popstate", async () => {
 
 // Searching
 
-let options = [], active = -1;
+let options = [], active = -1, spotAsked = null; // spotAsked: typed coordinates
 
 function close() {
   list.hidden = true;
@@ -335,7 +335,8 @@ function highlight(index) {
 }
 
 function suggest() {
-  const wanted = plain(input.value);
+  const wanted = plain(input.value), pair = input.value.match(/^\s*(-?\d+(?:\.\d+)?)[\s,]+(-?\d+(?:\.\d+)?)\s*$/);
+  spotAsked = pair && [Number(pair[1]), Number(pair[2])];
   const rank = c => {
     const names = c.keys || [plain(c.name)];
     if (names.includes(wanted)) return 0;
@@ -355,7 +356,12 @@ function suggest() {
     item.addEventListener("pointerdown", event => { event.preventDefault(); choose(c); });
     return item;
   }));
-  if (wanted && !options.length) {
+  if (spotAsked) {
+    const item = document.createElement("li");
+    item.className = "none";
+    item.textContent = "Press Enter to show this position.";
+    list.append(item);
+  } else if (wanted && !options.length) {
     const item = document.createElement("li"), link = document.createElement("a");
     item.className = "none";
     link.href = "#anywhere";
@@ -380,6 +386,11 @@ input.addEventListener("input", () => { fitName(); suggest(); });
 input.addEventListener("blur", () => { input.value = city.name; fitName(); setTimeout(close, 150); });
 input.addEventListener("keydown", event => {
   if (event.key === "Escape") return input.blur();
+  if (event.key === "Enter" && spotAsked) {
+    const [lat, lon] = spotAsked;
+    input.blur();
+    return void goTo(lat, lon, "").then(found => found || say("No map on this site covers that position."));
+  }
   if (list.hidden || !options.length) return;
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
