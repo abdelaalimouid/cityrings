@@ -313,8 +313,8 @@ const askedView = () => {
 
 addEventListener("popstate", async () => {
   await listed;
-  const slug = location.href.slice(root.length).split(/[/?#]/)[0], next = cities.find(c => c.slug === slug) || first;
-  if (next.slug !== city.slug) open(next, { keepAddress: true, at: askedView() });
+  const slug = location.href.slice(root.length).split(/[/?#]/)[0], next = cities.find(c => c.slug === slug) || first, at = askedView();
+  if (next.slug !== city.slug || (at && !address().endsWith(location.hash))) open(next, { keepAddress: true, at });
 });
 
 // Searching
