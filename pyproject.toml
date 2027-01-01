@@ -5,13 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "cityrings"
 version = "1.0.0"
-description = "Watch any city grow year by year, from satellite data: animated maps and print-ready posters, 1985 to 2015."
+description = "Map posters that show how your city grew: every street coloured by the year its area was first built up."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE", "cityrings/data/Figtree-OFL.txt"]
 authors = [{ name = "abdelaalimouid" }]
-keywords = ["map", "poster", "city", "urban growth", "urbanization", "satellite", "timelapse", "gis", "data visualization"]
+keywords = ["map", "poster", "map poster", "city", "city map", "wall art", "wallpaper", "openstreetmap", "urban growth", "urbanization", "satellite", "timelapse", "gis", "data visualization"]
 classifiers = [
     "Environment :: Console",
     "Programming Language :: Python :: 3",
@@ -24,6 +24,7 @@ dependencies = ["certifi", "numpy", "pillow>=10.1", "rasterio>=1.3"]
 [project.urls]
 Homepage = "https://abdelaalimouid.github.io/cityrings/"
 Source = "https://github.com/abdelaalimouid/cityrings"
+Changelog = "https://github.com/abdelaalimouid/cityrings/blob/main/CHANGELOG.md"
 
 [project.scripts]
 cityrings = "cityrings.cli:main"
