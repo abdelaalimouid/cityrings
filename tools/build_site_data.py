@@ -2,12 +2,14 @@
 
     python tools/build_site_data.py <folder> 300000        every city with at least so many people
     python tools/build_site_data.py <folder> "Ifrane"      one more place
+    python tools/build_site_data.py <folder> --request     the place asked for in the variable REQUEST, which holds
+                                                           the text of an issue made with .github/ISSUE_TEMPLATE/city.yml
 
 Each city becomes a small grey picture of 8 * (years after 1984, or 0 if never built up) and a file
 with its figures. The browser adds the streets itself. It can be stopped and started again: finished
 cities are skipped.
 """
-import collections, io, itertools, json, pathlib, sys, zipfile
+import collections, io, itertools, json, os, pathlib, sys, zipfile
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -95,8 +97,18 @@ def make(slug, place, folder):
     return f"made {slug}"
 
 
+def requested(text):
+    """The answer to the first question of the form."""
+    place = text.replace("\r", "").split("\n### ")[0].split("\n", 1)[-1].strip()
+    if not any(letter.isalpha() for letter in place) or "\n" in place or len(place) > 80:
+        sys.exit("This request does not name a city.")
+    return place
+
+
 if __name__ == "__main__":
     folder, wanted = pathlib.Path(sys.argv[1]), sys.argv[2]
+    if wanted == "--request":
+        wanted = requested(os.environ["REQUEST"])
     folder.mkdir(parents=True, exist_ok=True)
     made = {f.stem for f in folder.glob("*.json")}
     if wanted.isdigit():
