@@ -1,6 +1,7 @@
 import json, pathlib, re, sys
 
 import numpy as np
+import pytest
 from PIL import Image
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "tools"))
@@ -35,3 +36,13 @@ def test_every_city_gets_a_page_that_reads_without_scripts(tmp_path, monkeypatch
         assert Image.open(out / "previews" / f"{c['slug']}.jpg").size == (1200, 630)
     assert "Search all 3 cities" in (out / "404.html").read_text(encoding="utf8")
     assert (out / "sitemap.xml").read_text().count("<loc>") == 4
+
+
+def test_a_request_is_read_as_a_name_and_nothing_else():
+    import build_site_data
+
+    form = "### City and country\r\n\r\n{}\r\n\r\n### Anything else?\r\n\r\n_No response_"
+    assert build_site_data.requested(form.format("Ifrane, Morocco")) == "Ifrane, Morocco"
+    for text in ("", "$(date)\r\nsecond line", "1234", "a" * 200):
+        with pytest.raises(SystemExit):
+            build_site_data.requested(form.format(text))
