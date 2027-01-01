@@ -19,6 +19,7 @@ from cityrings.growth import Growth, fitting_radius
 from cityrings.tiles import download, existing_tiles, fetch, km_per_degree, read_circle, tiles_for
 from cityrings.poster import Scene
 
+WORKERS = 2  # each needs up to 1 GB of memory
 SIZE, REACH, WIDEST, APART = 1200, 1.95, 12, 20  # REACH as in site/app.js; APART: km between two centres
 CENTRES = {"Dubai": (25.17, 55.24), "Casablanca": (33.55, -7.58), "Singapore": (1.33, 103.82)}  # better views
 WANTED = """Casablanca;Rabat;Marrakech;Fes;Tangier;Agadir;Meknes;Oujda;Tetouan, Morocco;Kenitra;Nador;Chengdu;Dubai;Hanoi;
@@ -44,7 +45,7 @@ def choose(people):
         rows = [line.split("\t") for line in z.read("cities15000.txt").decode("utf8").splitlines()]
     capitals = {(row[1], row[8]) for row in rows if row[7] == "PPLC"}
     everywhere = [place for place, _ in places._rows()]
-    with ProcessPoolExecutor(6) as pool:
+    with ProcessPoolExecutor(WORKERS) as pool:
         first = list(pool.map(best_match, WANTED.split(";"), chunksize=4))
     chosen, squares = {}, collections.defaultdict(list)
     for place in first + [p for p in everywhere if (p.name, p.code) in capitals] + [p for p in everywhere if p.population >= people]:
@@ -104,7 +105,7 @@ if __name__ == "__main__":
         place = best_match(wanted)
         todo = {slug_of(place, made): centred(place)}
     print(len(made), "cities are ready,", len(todo), "to make", flush=True)
-    with ProcessPoolExecutor(4) as makers:
+    with ProcessPoolExecutor(WORKERS) as makers:
         jobs = []
         for slug, place in todo.items():
             for tile in tiles_of(place):  # one at a time: the server limits how fast we may ask
