@@ -45,6 +45,7 @@ def parse(argv):
                         help=", ".join(f"{name} ({w}x{h})" for name, (w, h) in SIZES.items())
                         + ", or any other width and height in pixels, as in 5400x7200 (default: poster)")
     parser.add_argument("-t", "--title", help="title on the poster (default: the city's name)")
+    parser.add_argument("-l", "--line", help="the line below the title (default: country and position)")
     parser.add_argument("-a", "--animate", action="store_true", help="make a GIF in which the city grows year by year")
     parser.add_argument("-o", "--output", type=pathlib.Path, metavar="FILE",
                         help="file to write: .png, .pdf, .svg (in layers), .gif (animated) or .csv (yearly figures)")
@@ -89,7 +90,7 @@ def run(args):
     print(f"{place or 'No city nearby'} ({lat:.2f}, {lon:.2f})")
     position = f"{abs(lat):.2f}° {'N' if lat >= 0 else 'S'}   {abs(lon):.2f}° {'E' if lon >= 0 else 'W'}"
     title = args.title or (place and (place.name if can_draw(place.name) else place.ascii_name)) or "Here"
-    subtitle = f"{place.country}   {position}" if place and place.country != title else position
+    line = args.line or (f"{place.country}   {position}" if place and place.country != title else position)
 
     around = read_circle(lat, lon, WIDEST, 1000)
     radius = args.radius or fitting_radius(around[0], WIDEST)
@@ -118,7 +119,7 @@ def run(args):
         streets = read_streets(lat, lon, *reach)
         around, _ = read_circle(lat, lon, max(reach), min(SAMPLES, round(max(reach) * 2 / 0.025)))
         scene = Scene(sheet, radius, streets, around)
-        words = title, subtitle, growth, radius, args.style
+        words = title, line, growth, radius, args.style
         if args.ending == ".gif":
             save_film(path, draw(scene, *words, mark=mark, animated=True))
         elif args.ending == ".svg":
