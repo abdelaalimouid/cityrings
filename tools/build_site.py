@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from city_growth import places
-from city_growth.poster import FONT, STYLES, colours, font
+from city_growth.poster import FONT, SIZES, STYLES, colours, font
 
 SITE = "https://abdelaalimouid.github.io/city-growth/"
 REPOSITORY = "https://github.com/abdelaalimouid/city-growth"
@@ -20,7 +20,7 @@ HOME = "chengdu"
 
 
 def add_other_names(cities):
-    """Latin spellings people may type, such as Marrakech for Marrakesh."""
+    """Other spellings people may type, such as Marrakech or 東京."""
     known = collections.defaultdict(list)
     for place, others in places._rows():
         known[places.normalise(place.ascii_name).replace(" ", "-")].append((place, others))
@@ -29,8 +29,7 @@ def add_other_names(cities):
         names = [name for place, others in known[city["slug"]] + known[city["slug"].removesuffix(country)]
                  if abs(place.lat - city["lat"]) < 0.3 and abs(place.lon - city["lon"]) < 0.3
                  for name in (place.name, place.ascii_name, *others.split("|"))]
-        own = places.normalise(city["name"])
-        city["also"] = sorted({n for n in map(places.normalise, names) if n and n.isascii() and n != own})
+        city["also"] = sorted({places.normalise(n): n for n in names if n}.values())
 
 
 def preview(city, source, target):
@@ -91,7 +90,7 @@ def main(data, out):
     style = STYLES["night"]
     shared = dict(
         vars="; ".join(f"--{k}:{style[k]}" for k in ("page", "disc", "water", "old", "ink", "quiet")) + f"; --mark:{style['ramp'][2]}; --scheme:dark",
-        styles=json.dumps(STYLES), repository=REPOSITORY, count=len(cities))
+        styles=json.dumps(STYLES), sizes=json.dumps(SIZES), repository=REPOSITORY, count=len(cities))
 
     def write(path, city, root, **more):
         safe = {k: html.escape(str(v)) for k, v in dict(
@@ -106,9 +105,9 @@ def main(data, out):
     left_out = len(cities) - len(fair)
     home = next(c for c in cities if c["slug"] == HOME)
     write(out / "index.html", home, "./", url=SITE,
-          title="Watch your city grow: animated urban growth maps, 1985 to 2015",
-          heading="Watch your city grow, year by year",
-          description=f"Type a city and watch it spread from 1985 to 2015, from satellite data. {len(cities)} cities, free posters and videos to save.",
+          title="How much of your city is newer than you? City growth maps, 1985 to 2015",
+          heading="How much of your city is newer than you?",
+          description=f"Type a city and the year you were born, and watch it grow from satellite data. {len(cities)} cities, free posters and videos to save.",
           ranking_title="Which cities grew the most", ranking_start=1,
           ranking_text=f"The share of today's built-up area, inside the circle on each map, that was first built up after 1985. "
                        f"Cities whose early satellite images are missing or faulty are left out ({left_out}).",
