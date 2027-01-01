@@ -32,10 +32,20 @@ STYLES = {
 }
 
 
+def use_font(path):
+    """Write with another font from now on."""
+    global FONT
+    FONT = pathlib.Path(path)
+    font.cache_clear()
+
+
 @functools.cache
 def font(size, weight):
     face = ImageFont.truetype(str(FONT), size)
-    face.set_variation_by_axes([weight])
+    try:
+        face.set_variation_by_axes([weight])
+    except OSError:  # a font with a single weight
+        pass
     return face
 
 

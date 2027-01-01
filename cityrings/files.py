@@ -2,8 +2,8 @@
 import base64, csv, math
 from xml.sax.saxutils import escape
 
+from . import poster
 from .growth import FIRST, LAST
-from .poster import FONT, colours
 
 
 def _path(points, closed=False):
@@ -13,12 +13,12 @@ def _path(points, closed=False):
 
 def write_svg(path, scene, title, subtitle, growth, radius_km, style, mark=None):
     """The poster as lines, with one layer for the water, one for the oldest streets and one for every five years after them."""
-    sheet, old, table = scene.sheet, growth.old_until, colours(style, growth.old_until)
+    sheet, old, table = scene.sheet, growth.old_until, poster.colours(style, growth.old_until)
     ends = [old] + [year for year in range(1990, LAST + 1, 5) if year > old]
     layers = [("streets-after-2015-or-rural", [0], style["rural"]), (f"streets-by-{old}", range(1, old - 1983), style["old"])]
     for before, end in zip(ends, ends[1:]):
         layers.append((f"streets-{before + 1}-{end}", range(before - 1983, end - 1983), "#%02x%02x%02x" % tuple(table[(before + 1 + end) // 2 - 1984])))
-    font = base64.b64encode(FONT.read_bytes()).decode()
+    font = base64.b64encode(poster.FONT.read_bytes()).decode()
     with open(path, "w", encoding="utf8") as f:
         f.write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {sheet.width:g} {sheet.height:g}" width="{sheet.size[0] / 300 * 25.4:.1f}mm" '
                 f'height="{sheet.size[1] / 300 * 25.4:.1f}mm">\n<title>{escape(title)}</title>\n<defs><style>@font-face{{font-family:Figtree;'
