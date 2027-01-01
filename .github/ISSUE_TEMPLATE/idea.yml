@@ -1,0 +1,7 @@
+name: Idea
+description: A style, a size, a file type or something new
+body:
+  - type: textarea
+    id: idea
+    attributes: { label: What would you like to make?, description: "Tell us what the poster is for. That often leads to a better idea than the feature alone." }
+    validations: { required: true }
