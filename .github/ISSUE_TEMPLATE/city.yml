@@ -1,11 +1,12 @@
 name: Ask for a city
-description: Ask for a city on the website, or report one whose map looks wrong
+description: Your town is missing on the website, or its map is badly centred
 title: "City: "
+labels: [city request]
 body:
   - type: input
     id: city
-    attributes: { label: City and country }
+    attributes: { label: City and country, placeholder: "Ifrane, Morocco" }
     validations: { required: true }
   - type: textarea
     id: details
-    attributes: { label: What is missing or wrong?, description: If the circle is badly centred, paste better coordinates. }
+    attributes: { label: Anything else?, description: "If the map is badly centred, paste better coordinates." }
