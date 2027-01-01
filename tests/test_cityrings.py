@@ -79,6 +79,10 @@ def test_old_city_is_flagged():
     assert g.headline(16).startswith("Only 7%") and "one colour" in " ".join(g.warnings(16))
 
 
+def test_hardly_any_growth_is_not_called_zero():
+    assert growth(9970, [1] * 30).headline(16).startswith("Less than 1% of the built-up area")
+
+
 def test_faulty_year_is_flagged():
     g = growth(3850, [3360, 540, 220] + [75] * 27)
     assert g.spike[0] == 1986 and "the early years are not reliable" in g.headline(16)

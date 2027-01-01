@@ -74,12 +74,12 @@ class Growth:
             year, share = self.spike
             doubt = "the early years" if year < 1990 else f"dates up to {year}"
             return f"{share:.0%} is dated {year} alone: {doubt} are not reliable here."
-        few = "Only " if self.after < OLD_CITY else ""
+        share = "Less than 1%" if 0 < self.after < 0.01 else f"{'Only ' if self.after < OLD_CITY else ''}{self.after:.0%}"
         if self.old_until > self.known_from:
-            return f"{few}{self.after:.0%} of the built-up area within {radius_km:g} km is newer than {self.old_until}."
+            return f"{share} of the built-up area within {radius_km:g} km is newer than {self.old_until}."
         if self.known_from > FIRST:
-            return f"{few}{self.after:.0%} of the built-up area within {radius_km:g} km appeared after {self.old_until}. Earlier dates are missing."
-        return f"{few}{self.after:.0%} of the built-up area within {radius_km:g} km appeared after {FIRST}."
+            return f"{share} of the built-up area within {radius_km:g} km appeared after {self.old_until}. Earlier dates are missing."
+        return f"{share} of the built-up area within {radius_km:g} km appeared after {FIRST}."
 
     def warnings(self, radius_km):
         """What the person making the poster should know."""
