@@ -123,6 +123,12 @@ def test_city_names(typed, country):
     assert places.search(typed)[0].country == country
 
 
+def test_a_place_without_a_country_reads_well():
+    place = places.Place("Town", "Town", "North", "", "XX", 1.0, 2.0, 9000)
+    assert str(place) == "Town, North" and str(place._replace(region="")) == "Town"
+
+
+
 def test_unknown_city_suggests_others():
     with pytest.raises(places.NotFound, match="Casablanca, Casablanca-Settat, Morocco"):
         places.search("Casablnca")

@@ -67,8 +67,8 @@ def slug_of(place, taken):
     """The address of its page. Two cities with one name, such as San Jose, get their country or a number."""
     shown = places.normalise(place.name)
     slug = (shown if shown.isascii() else places.normalise(place.ascii_name)).replace(" ", "-")
-    country = places.normalise(place.country).replace(" ", "-")
-    names = itertools.chain([slug, f"{slug}-{country}"], (f"{slug}-{country}-{i}" for i in itertools.count(2)))
+    longer = "-".join([slug, *places.normalise(place.country).split()])
+    names = itertools.chain([slug, longer], (f"{longer}-{i}" for i in itertools.count(2)))
     return next(name for name in names if name not in taken)
 
 

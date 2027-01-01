@@ -24,19 +24,23 @@ FEATURED = {"chengdu", "dubai", "casablanca", "las-vegas", "istanbul", "singapor
 REACH = 1.95  # of the maps, in radii: as in build_site_data.py
 
 
+def commas(*parts):
+    return ", ".join(part for part in dict.fromkeys(parts) if part)
+
+
 def add_other_names(cities):
     """Other spellings people may type, such as Marrakech or 東京, and the region of cities that share their name."""
     known = collections.defaultdict(list)
     for place, others in places._rows():
         known[place.ascii_name].append((place, others))
     for city in cities:
-        here = [(place, others) for place, others in known[city.pop("list_name")]
+        here = [(place, others) for name in (city.pop("list_name"), city["country"]) for place, others in known.get(name, [])
                 if abs(place.lat - city["lat"]) < 0.3 and abs(place.lon - city["lon"]) < 0.3]
         names = [name for place, others in here for name in (place.name, place.ascii_name, *others.split("|"))]
         city["also"] = sorted({places.normalise(n): n for n in names if n}.values())
         city["area"] = city["country"]
         if here and sum((c["name"], c["country"]) == (city["name"], city["country"]) for c in cities) > 1:
-            city["area"] = f"{here[0][0].region}, {city['country']}"
+            city["area"] = commas(here[0][0].region, city["country"])
 
 
 class Card(Sheet):
@@ -97,7 +101,8 @@ def main(data, out):
     shutil.copy(FONT, out)
     shutil.copy(FONT.with_name("Figtree-OFL.txt"), out)
     (out / ".nojekyll").touch()
-    light = [{k: c[k] for k in ("slug", "name", "country", "area", "also", "lat", "lon", "radius", "population")} for c in cities]
+    light = [{k: c[k] for k in ("slug", "name", "country", "area", "also", "lat", "lon", "radius", "population")}
+             | (dict(rank=rank[c["slug"]], share=f"{c['after']:.0%}") if c["slug"] in rank else {}) for c in cities]
     (out / "cities.json").write_text(json.dumps(light, ensure_ascii=False, separators=(",", ":")), encoding="utf8")
     with ProcessPoolExecutor(WORKERS) as pool:
         jobs = []
@@ -116,8 +121,8 @@ def main(data, out):
 
     def write(path, city, root, **more):
         safe = {k: html.escape(str(v)) for k, v in dict(
-            name=city["name"], note=city["note"], old=city["old"], example=city["name"],
-            where=f"{'' if city['country'] == city['name'] else city['country'] + ', '}{side(city['lat'], 'N', 'S')}, {side(city['lon'], 'E', 'W')}",
+            name=city["name"], note=city["note"], old=city["old"],
+            where=commas(city["country"] * (city["country"] != city["name"]), side(city["lat"], "N", "S"), side(city["lon"], "E", "W")),
             alt=f"Street map of {city['name']}, coloured by the year each area was first built up. {city['note']}",
             image=f"{SITE}previews/{city['slug']}.jpg", **{k: more.pop(k) for k in ("title", "description", "heading", "url")}).items()}
         embedded = json.dumps(city, ensure_ascii=False).replace("<", "\\u003c")
@@ -145,7 +150,7 @@ def main(data, out):
             text = f"{html.escape(name)} is not in this list, because its early satellite images are missing or faulty. These cities grew the most."
         write(out / city["slug"] / "index.html", city, "../", url=f"{SITE}{city['slug']}/",
               title=f"How {name} grew, 1985 to 2015: street map coloured by year", heading=f"How {name} grew from 1985 to 2015",
-              description=f"Watch {name}, {city['country']} grow street by street. {city['note']} Save it as a free map poster, wallpaper or video.",
+              description=f"Watch {commas(name, city['country'])} grow street by street. {city['note']} Save it as a free map poster, wallpaper or video.",
               ranking_title=f"How {html.escape(name)} compares", ranking_start=first, ranking_text=text,
               ranking="\n".join(row(c, rank[c["slug"]], "../") for c in near), ranking_after='<p><a href="../#ranking">See all cities</a></p>')
     (out / "404.html").write_text(

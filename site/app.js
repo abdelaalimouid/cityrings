@@ -36,7 +36,7 @@ function position() { // latitude and longitude of the middle of the map
 
 function where() {
   const [lat, lon] = position();
-  return `${city.country === city.name ? "" : city.country + "   "}${side(lat, "N", "S")}   ${side(lon, "E", "W")}`;
+  return `${["", city.name].includes(city.country) ? "" : city.country + "   "}${side(lat, "N", "S")}   ${side(lon, "E", "W")}`;
 }
 
 function measure() { // the share of each year in the built-up land on the map
@@ -336,19 +336,25 @@ function highlight(index) {
   }
 }
 
+function closeness(c, wanted) { // 0 is the same name, 9 is no match
+  const names = c.keys || [plain(c.name)];
+  if (names.includes(wanted) || plain(c.country) === wanted) return 0;
+  if (names[0].startsWith(wanted)) return 1;
+  if (names.some(n => n.startsWith(wanted))) return 2;
+  if (plain(c.country).startsWith(wanted)) return 3;
+  return names[0].includes(" " + wanted) ? 4 : 9;
+}
+
+function matching(wanted, order) {
+  const found = cities.map(c => [closeness(c, wanted), c]).filter(([r]) => r < 9), named = found.some(([r]) => r < 2);
+  return found.filter(([r]) => r !== 2 || !named) // the start of an old or foreign name counts only if nothing else fits
+    .sort(([a, x], [b, y]) => a - b || order(x, y)).map(([, c]) => c);
+}
+
 function suggest() {
   const wanted = plain(input.value), pair = input.value.match(/^\s*(-?\d+(?:\.\d+)?)[\s,]+(-?\d+(?:\.\d+)?)\s*$/);
   spotAsked = pair && [Number(pair[1]), Number(pair[2])];
-  const rank = c => {
-    const names = c.keys || [plain(c.name)];
-    if (names.includes(wanted)) return 0;
-    if (names[0].startsWith(wanted)) return 1;
-    if (names.some(n => n.startsWith(wanted))) return 2;
-    if (plain(c.country).startsWith(wanted)) return 3;
-    return names[0].includes(" " + wanted) ? 4 : 9;
-  };
-  options = wanted ? cities.map(c => [rank(c), c]).filter(([r]) => r < 9)
-    .sort(([a, x], [b, y]) => a - b || y.population - x.population).slice(0, 8).map(([, c]) => c) : [];
+  options = wanted ? matching(wanted, (x, y) => y.population - x.population).slice(0, 8) : [];
   list.replaceChildren(...options.map((c, i) => {
     const item = document.createElement("li"), country = document.createElement("span");
     item.id = `match${i}`;
@@ -370,7 +376,7 @@ function suggest() {
     link.textContent = "See how to add it";
     link.addEventListener("pointerdown", event => event.preventDefault());
     link.addEventListener("click", () => { input.value = city.name; fitName(); close(); });
-    item.append(`“${input.value.trim()}” is not on this site. `, link, ".");
+    item.append("No city on this site has that name. ", link, ".");
     list.append(item);
   }
   list.hidden = !wanted;
@@ -399,6 +405,40 @@ input.addEventListener("keydown", event => {
     highlight((active + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length);
   } else if (event.key === "Enter") choose(options[active]);
 });
+
+// The list of cities: those that grew the most, or those that match what is typed above it
+
+const table = document.querySelector(".ranking ol"), grown = [...table.children], SHORT = 30;
+
+function fill(rows, short = rows.length > SHORT) {
+  table.replaceChildren(...rows);
+  table.classList.toggle("short", short); // hides the rows after the first 30
+  $("more").hidden = !short;
+  $("more").textContent = `Show all ${rows.length.toLocaleString("en")} cities`;
+}
+
+function row(c) {
+  const item = document.createElement("li"), link = document.createElement("a"), area = document.createElement("span");
+  if (c.rank) item.value = c.rank;
+  link.href = `${root}${c.slug}/`;
+  area.textContent = c.area;
+  link.append(`${c.name} `, area);
+  item.append(link, ` ${c.share || ""}`);
+  return item;
+}
+
+$("find").addEventListener("input", async () => {
+  await listed;
+  const wanted = plain($("find").value), last = cities.length + 1;
+  if (!wanted) { $("found").textContent = ""; return fill(grown); }
+  const found = matching(wanted, (x, y) => (x.rank || last) - (y.rank || last) || y.population - x.population);
+  const count = found.length === 1 ? "1 city." : `${found.length.toLocaleString("en")} cities.`;
+  $("found").textContent = !found.length ? "No city or country on this site has that name."
+    : found.every(c => c.rank) ? count : `${count} Without a number: early satellite images are missing or faulty.`;
+  fill(found.map(row));
+});
+$("more").addEventListener("click", () => fill([...table.children], false));
+fill(grown);
 
 // Saving
 

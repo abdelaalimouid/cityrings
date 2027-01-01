@@ -29,6 +29,8 @@ def test_every_city_gets_a_page_that_reads_without_scripts(tmp_path, monkeypatch
     odd = (out / "odd" / "index.html").read_text(encoding="utf8")
     assert "<C>" not in odd and "&lt;C&gt;" in odd and "number 2 of 2" in odd
     assert "not in this list" in (out / "faulty" / "index.html").read_text(encoding="utf8")
+    listed = {c["slug"]: c for c in json.loads((out / "cities.json").read_text(encoding="utf8"))}
+    assert (listed["chengdu"]["rank"], listed["chengdu"]["share"]) == (1, "80%") and "rank" not in listed["faulty"]
     for c in cities:
         page = (out / c["slug"] / "index.html").read_text(encoding="utf8")
         assert not re.search(r"\$\{?\w", page) and "A note." in page
@@ -53,6 +55,15 @@ def test_cities_with_one_name_show_their_region():
               city("chengdu", "Chengdu", 0.8, country="China")]
     build_site.add_other_names(cities)
     assert [c["area"] for c in cities] == ["Jiangsu, China", "Anhui, China", "China"]
+
+
+def test_the_words_next_to_a_name_can_be_searched_too(monkeypatch):
+    places = [(build_site.places.Place(name, name, "", "", "XX", 1.0, 2.0, 9000), other) for name, other in (("New Town", "Nova"), ("Old Port", "Vieux Port"))]
+    monkeypatch.setattr(build_site.places, "_rows", lambda: places)
+    cities = [city("new-town", "New Town", 0.3, country="Old Port", lat=1, lon=2), city("plain", "Plain", 0.3, country="", lat=9, lon=9)]
+    build_site.add_other_names(cities)
+    assert cities[0]["also"] == ["New Town", "Nova", "Old Port", "Vieux Port"] and [c["area"] for c in cities] == ["Old Port", ""]
+    assert build_site.commas("Plain", "") == "Plain" and build_site.commas("Singapore", "Singapore") == "Singapore"
 
 
 def test_maps_keep_every_single_place(tmp_path, monkeypatch):

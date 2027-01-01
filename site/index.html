@@ -40,9 +40,10 @@
     <div class="facts">
       <h1 id="heading">$heading</h1>
       <div class="search">
-        <label for="city">Type a city</label>
+        <label for="city">Search $count cities</label>
         <input id="city" value="$name" type="text" role="combobox" aria-expanded="false" aria-controls="matches"
                aria-autocomplete="list" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search">
+        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M15.5 15.5 21 21M10 17a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
         <ul id="matches" role="listbox" aria-label="Cities" hidden></ul>
       </div>
       <p id="note" aria-live="polite">$note</p>
@@ -92,9 +93,12 @@
   <section class="ranking" id="ranking">
     <h2>$ranking_title</h2>
     <p>$ranking_text</p>
+    <div class="find"><label for="find">Search by city or country</label> <input id="find" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search"></div>
+    <p id="found" role="status"></p>
     <ol start="$ranking_start">
 $ranking
     </ol>
+    <button id="more" type="button" hidden>Show all</button>
     $ranking_after
   </section>
 
@@ -108,7 +112,7 @@ $ranking
     <div id="anywhere">
       <h2>Make a poster of any place</h2>
       <p>This site holds $count cities. The free command-line tool works for any place on Earth, down to villages:</p>
-      <pre><code>uvx --from git+$repository cityrings "$example"</code></pre>
+      <pre><code>uvx --from git+$repository cityrings "Rabat"</code></pre>
       <p>You need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> to run it. <a href="$repository#readme">Read what else it does</a>.</p>
       <p>Is your town missing here? <a href="$repository/issues/new?template=city.yml">Ask for it on GitHub</a>, and it is added automatically once the request is accepted.</p>
     </div>
