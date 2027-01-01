@@ -19,7 +19,6 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from cityrings import places
 from cityrings.growth import Growth, fitting_radius
 from cityrings.tiles import download, existing_tiles, fetch, km_per_degree, read_circle, tiles_for
-from cityrings.poster import Scene
 
 WORKERS = 2  # each needs up to 1 GB of memory
 SIZE, REACH, WIDEST, APART = 1200, 1.95, 12, 20  # REACH as in site/app.js; APART: km between two centres
@@ -84,6 +83,13 @@ def tiles_of(place):
     return [t for t, _ in tiles_for(place.lon - dx, place.lat - dy, place.lon + dx, place.lat + dy) if t in existing_tiles()]
 
 
+def save_map(lat, lon, radius, path):
+    """Nothing is smoothed here, because the browser also counts with these years."""
+    years, _ = read_circle(lat, lon, radius * REACH, SIZE, lambda *_: None)
+    codes = np.where(years > 0, years.astype(int) - 1984, 0).astype("uint8")
+    Image.fromarray(codes * 8).convert("RGB").save(path, lossless=True, quality=100, method=5)
+
+
 def make(slug, place, folder):
     quiet = lambda *_: None
     around = read_circle(place.lat, place.lon, WIDEST, 1000, quiet)
@@ -91,9 +97,7 @@ def make(slug, place, folder):
     growth = Growth(*read_circle(place.lat, place.lon, radius, 4160, quiet), region=Growth(*around))
     if growth.built < 0.03:
         return f"skipped {slug}: almost nothing built up"
-    years, _ = read_circle(place.lat, place.lon, radius * REACH, SIZE, quiet)
-    calm = Scene._calm(np.where(years > 0, years.astype(int) - 1984, 0).astype("uint8"), 3)
-    Image.fromarray(calm * 8).convert("RGB").save(folder / f"{slug}.webp", lossless=True, quality=100, method=5)
+    save_map(place.lat, place.lon, radius, folder / f"{slug}.webp")
     (folder / f"{slug}.json").write_text(json.dumps(dict(
         slug=slug, list_name=place.ascii_name, name=place.name, country=place.country, lat=round(place.lat, 4), lon=round(place.lon, 4), radius=radius,
         population=place.population, old=growth.old_until, after=round(growth.after, 4), fault=growth.spike[0] if growth.spike else 0,
