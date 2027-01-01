@@ -4,7 +4,7 @@ import functools, pathlib
 import numpy as np
 from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageFont
 
-from .streets import WATER, WATERWAY, WIDTHS
+from .streets import PARK, WATER, WATERWAY, WIDTHS
 
 FONT = pathlib.Path(__file__).parent / "data" / "Figtree.ttf"
 SIZES = {"poster": (2400, 3200), "a3": (3508, 4961), "phone": (1440, 3120), "desktop": (3840, 2160)}
@@ -13,21 +13,21 @@ SIZES = {"poster": (2400, 3200), "a3": (3508, 4961), "phone": (1440, 3120), "des
 # The ramp runs over the years after that and only ever gets lighter or darker, so their order
 # survives in black and white.
 STYLES = {
-    "ember": dict(page="#090c16", water="#13213c", rural="#26304a", old="#7f95b8", ink="#f6f1e7", quiet="#a3adc2",
+    "ember": dict(page="#090c16", water="#13213c", park="#0f1e1b", rural="#26304a", old="#7f95b8", ink="#f6f1e7", quiet="#a3adc2",
                   ramp=["#b0235f", "#e8453c", "#ff8a3d", "#ffc759", "#fff3c4"]),
-    "paper": dict(page="#f6f1e7", water="#c9dde3", rural="#d9d0c0", old="#9aa3a8", ink="#2a1a2e", quiet="#6f6268",
+    "paper": dict(page="#f6f1e7", water="#c9dde3", park="#e0e5cb", rural="#d9d0c0", old="#9aa3a8", ink="#2a1a2e", quiet="#6f6268",
                   ramp=["#f2a541", "#e4572e", "#b3243f", "#6a1b4d", "#2b1036"]),
-    "noir": dict(page="#000000", water="#16181b", rural="#26282b", old="#5f646b", ink="#ffffff", quiet="#a0a4aa",
+    "noir": dict(page="#000000", water="#16181b", park="#0c0d0e", rural="#26282b", old="#5f646b", ink="#ffffff", quiet="#a0a4aa",
                  ramp=["#7b8087", "#a3a7ad", "#c8cbcf", "#e6e8ea", "#ffffff"]),
-    "blueprint": dict(page="#0a2344", water="#061730", rural="#1c3d66", old="#5f86b5", ink="#f2f8ff", quiet="#a5c0e0",
+    "blueprint": dict(page="#0a2344", water="#061730", park="#0e2f55", rural="#1c3d66", old="#5f86b5", ink="#f2f8ff", quiet="#a5c0e0",
                       ramp=["#4fa3d9", "#74c0e3", "#9fd9ea", "#cdeef2", "#ffffff"]),
-    "aurora": dict(page="#070b18", water="#0c2238", rural="#212b45", old="#6d6f9c", ink="#effaf4", quiet="#9fb0bd",
+    "aurora": dict(page="#070b18", water="#0c2238", park="#0b2023", rural="#212b45", old="#6d6f9c", ink="#effaf4", quiet="#9fb0bd",
                    ramp=["#7a3fd1", "#3f7be0", "#1fb5b0", "#6fe08c", "#f0ffa6"]),
-    "terracotta": dict(page="#f4e3d3", water="#b9d0cf", rural="#dcc6b2", old="#a89a8e", ink="#4a1f12", quiet="#7f5c4c",
+    "terracotta": dict(page="#f4e3d3", water="#b9d0cf", park="#dfdcba", rural="#dcc6b2", old="#a89a8e", ink="#4a1f12", quiet="#7f5c4c",
                        ramp=["#e59a5c", "#cf6a3a", "#a94326", "#7a2a1c", "#431510"]),
-    "forest": dict(page="#0c1a15", water="#12303a", rural="#21362d", old="#6f8f80", ink="#f3f6e8", quiet="#a2b8aa",
+    "forest": dict(page="#0c1a15", water="#12303a", park="#122c20", rural="#21362d", old="#6f8f80", ink="#f3f6e8", quiet="#a2b8aa",
                    ramp=["#2f8f5b", "#63b04f", "#a8c94a", "#e3dc6a", "#fff8cf"]),
-    "candy": dict(page="#fff5f8", water="#cfe4f7", rural="#ecd9e1", old="#a9a7bd", ink="#33134a", quiet="#75608a",
+    "candy": dict(page="#fff5f8", water="#cfe4f7", park="#e3f0dd", rural="#ecd9e1", old="#a9a7bd", ink="#33134a", quiet="#75608a",
                   ramp=["#ff9ab5", "#f0568f", "#b938a6", "#6c2f9f", "#2b1a6b"]),
 }
 
@@ -50,7 +50,7 @@ def own_style(page, *ramp):
     rgb = [np.array(ImageColor.getrgb(c)[:3]) for c in (page, *ramp)]
     mix = lambda other, part: "#%02x%02x%02x" % tuple(np.round(rgb[0] + (np.array(ImageColor.getrgb(other)) - rgb[0]) * part).astype(int))
     ink = "#f5f5f5" if is_dark(page) else "#161616"
-    return dict(page=mix(page, 0), water=mix("#2b7fb0", 0.3), rural=mix(ink, 0.16), old=mix(ink, 0.45), ink=ink,
+    return dict(page=mix(page, 0), water=mix("#2b7fb0", 0.3), park=mix("#3f9a55", 0.14), rural=mix(ink, 0.16), old=mix(ink, 0.45), ink=ink,
                 quiet=mix(ink, 0.68), ramp=["#%02x%02x%02x" % tuple(c) for c in rgb[1:]])
 
 
@@ -130,7 +130,7 @@ class Sheet:
 
 
 class Scene:
-    """Everything that is drawn, ready in units: water, and streets cut where their year changes."""
+    """Everything that is drawn, ready in units: water, parks, and streets cut where their year changes."""
 
     def __init__(self, sheet, radius_km, streets, years):
         """years is a square grid of years around the centre that reaches as far as the sheet does."""
@@ -141,7 +141,7 @@ class Scene:
         near = self._calm(code, 5)
         wide = np.repeat(np.repeat(self._calm(code[::2, ::2], 7), 2, 0), 2, 1)[:len(code), :len(code)]
         self.ground, self.span = near, span * scale
-        self.water, self.rivers, self.streets = [], [], []
+        self.water, self.rivers, self.parks, self.streets = [], [], [], []
         line_scale = (12 / radius_km) ** 0.5
         self.widths = [width * line_scale for width in WIDTHS]
         for kind, lines in streets:
@@ -149,8 +149,8 @@ class Scene:
                 points = line * scale + sheet.centre
                 if (points.max(0) < 0).any() or points[:, 0].min() > sheet.width or points[:, 1].min() > sheet.height:
                     continue
-                if kind in (WATER, WATERWAY):
-                    (self.water if kind == WATER else self.rivers).append(points)
+                if kind in (WATER, WATERWAY, PARK):
+                    {WATER: self.water, WATERWAY: self.rivers, PARK: self.parks}[kind].append(points)
                     continue
                 grid = near if kind > 2 else wide  # main roads get one colour for longer
                 middle = (((line[1:] + line[:-1]) / 2 / span + 1) / 2 * len(grid)).astype(int).clip(0, len(grid) - 1)
@@ -199,8 +199,9 @@ def draw(scene, title, subtitle, growth, radius_km, style, mark=None, animated=F
 
     canvas = Image.new("RGB", big, style["page"])
     pen = ImageDraw.Draw(canvas)
-    for shape in scene.water:
-        pen.polygon(place(shape), fill=style["water"])
+    for shapes, colour in ((scene.parks, style["park"]), (scene.water, style["water"])):
+        for shape in shapes:
+            pen.polygon(place(shape), fill=colour)
     for line in scene.rivers:
         pen.line(place(line), fill=style["water"], width=max(1, round(9 * unit)))
 
