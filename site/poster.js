@@ -41,6 +41,24 @@ export function layout([width, height]) {
 
 // The map as SVG paths in units, which a canvas can draw too
 
+export function smooth(years) { // without lone dots: each cell takes the commonest value around it, as in Scene._calm
+  const side = Math.sqrt(years.length), counts = new Uint8Array(32), [common, wide, out] = [0, 0, 0].map(() => new Uint8Array(years.length));
+  for (let i = 0; i < years.length; i++) {
+    const code = years[i], up = i - side, down = i + side, x = i % side;
+    if (code === years[i - 1] && code === years[i + 1] && code === years[up] && code === years[down] && code === years[up - 1]
+        && code === years[up + 1] && code === years[down - 1] && code === years[down + 1]) { common[i] = code; continue; } // most cells
+    counts.fill(0);
+    for (let row = up < 0 ? i : up; row <= Math.min(years.length - 1, down); row += side)
+      for (let j = x ? row - 1 : row; j <= (x < side - 1 ? row + 1 : row); j++) counts[years[j]]++;
+    let best = 0;
+    for (let c = 1; c < 32; c++) if (counts[c] > counts[best]) best = c;
+    common[i] = counts[best] > 2 ? best : code;
+  }
+  for (let i = 0; i < years.length; i++) wide[i] = Math.max(common[i], i % side ? common[i - 1] : 0, (i + 1) % side ? common[i + 1] : 0);
+  for (let i = 0; i < years.length; i++) out[i] = common[i] || Math.max(wide[i], wide[i - side] || 0, wide[i + side] || 0); // gaps fill from the sides
+  return out;
+}
+
 const area = p => { let sum = 0; for (let i = 2; i < p.length; i += 2) sum += p[i - 2] * p[i + 1] - p[i] * p[i - 1]; return sum / 2; };
 
 export async function buildScene(poster, place, size, progress, current) {
