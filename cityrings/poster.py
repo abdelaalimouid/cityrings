@@ -1,10 +1,10 @@
-"""Draw the poster: every street, coloured by the year its area was first built up."""
+"""Draw the poster: every street, and close up every building, coloured by the year its area was first built up."""
 import functools, pathlib
 
 import numpy as np
 from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageFont
 
-from .streets import PARK, WATER, WATERWAY, WIDTHS
+from .streets import BUILDING, PARK, WATER, WATERWAY, WIDTHS
 
 FONT = pathlib.Path(__file__).parent / "data" / "Figtree.ttf"
 SIZES = {"poster": (2400, 3200), "a3": (3508, 4961), "phone": (1440, 3120), "desktop": (3840, 2160)}
@@ -136,7 +136,7 @@ def area(points):
 
 
 class Scene:
-    """Everything that is drawn, ready in units: water, parks, and streets cut where their year changes."""
+    """Everything that is drawn, ready in units: water, parks, buildings, and streets cut where their year changes."""
 
     def __init__(self, sheet, radius_km, streets, years):
         """years is a square grid of years around the centre that reaches as far as the sheet does."""
@@ -147,7 +147,7 @@ class Scene:
         near = self._calm(code, 5)
         wide = np.repeat(np.repeat(self._calm(code[::2, ::2], 7), 2, 0), 2, 1)[:len(code), :len(code)]
         self.ground, self.span = near, span * scale
-        self.water, self.rivers, self.parks, self.streets = [], [], [], []
+        self.water, self.rivers, self.parks, self.buildings, self.streets = [], [], [], [], []
         line_scale = (12 / radius_km) ** 0.5
         self.widths = [width * line_scale for width in WIDTHS]
         for kind, lines in streets:
@@ -157,6 +157,11 @@ class Scene:
                     continue
                 if kind in (WATER, WATERWAY, PARK):
                     {WATER: self.water, WATERWAY: self.rivers, PARK: self.parks}[kind].append(points)
+                    continue
+                if kind == BUILDING:
+                    if area(points) > 0:
+                        across, down = (((line.min(0) + line.max(0)) / 2 / span + 1) / 2 * len(near)).astype(int).clip(0, len(near) - 1)
+                        self.buildings.append((int(near[down, across]), points))
                     continue
                 grid = near if kind > 2 else wide  # main roads get one colour for longer
                 middle = (((line[1:] + line[:-1]) / 2 / span + 1) / 2 * len(grid)).astype(int).clip(0, len(grid) - 1)
@@ -231,6 +236,14 @@ def draw(scene, title, subtitle, growth, radius_km, style, mark=None, animated=F
         mask = Image.fromarray((np.isin(code, codes) * 43).astype("uint8"))
         canvas.paste(Image.fromarray(np.array(table, "uint8")[code]), (0, 0), mask)
 
+    walls = [tuple(c) for c in (np.array(table) * 0.72 + np.array(ImageColor.getrgb(style["page"])) * 0.28).astype(int).tolist()]
+
+    def build(pen, codes):
+        """Buildings, a little closer to the page than the streets, so that both can be told apart."""
+        for code, shape in scene.buildings:
+            if code in codes:
+                pen.polygon(place(shape), fill=walls[code])
+
     veil = sheet.veil(size)
     words = lambda until: sheet.words_and_boxes(style, growth, title, subtitle, radius_km, until)
 
@@ -243,6 +256,7 @@ def draw(scene, title, subtitle, growth, radius_km, style, mark=None, animated=F
 
     if not animated:
         tint(canvas, range(1, 32))
+        build(pen, range(32))
         for street in scene.streets:
             stroke(pen, street, street[1])
         picture = _finish(canvas, sheet, style, size, veil)
@@ -251,11 +265,13 @@ def draw(scene, title, subtitle, growth, radius_km, style, mark=None, animated=F
         return picture
 
     frames, old = [], growth.old_until - 1984
+    build(pen, [0])
     for street in scene.streets:  # streets that are still to come are faint
         stroke(pen, street, 0)
     for code in range(old, 32):
         now = range(1, old + 1) if code == old else [code]
         tint(canvas, now)
+        build(pen, now)
         for street in scene.streets:
             if street[1] in now:
                 stroke(pen, street, street[1])

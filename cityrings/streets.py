@@ -1,4 +1,4 @@
-"""Streets, railways, water and parks as lines and shapes, from OpenStreetMap through the OpenFreeMap tiles."""
+"""Streets, railways, water, parks and buildings as lines and shapes, from OpenStreetMap through the OpenFreeMap tiles."""
 import gzip, json, math, os
 from concurrent.futures import ThreadPoolExecutor
 
@@ -8,8 +8,9 @@ from .tiles import cache_dir, fetch, km_per_degree
 
 SOURCE = "https://tiles.openfreemap.org/planet"
 ZOOM = 13  # the first zoom level that holds every residential street
+CLOSE = 5  # km: maps narrower than twice this use one level more, which has every building
 CLASSES = {"motorway": 0, "trunk": 0, "primary": 1, "secondary": 2, "tertiary": 3, "minor": 4, "busway": 4, "rail": 5, "transit": 5}
-WATER, WATERWAY, PARK = 6, 7, 8
+WATER, WATERWAY, PARK, BUILDING = 6, 7, 8, 9
 ONLY = {WATERWAY: ("river", "canal"), PARK: ("grass", "wood")}
 WIDTHS = (11, 8, 6, 4, 2.1, 1.5)  # of the lines on a poster 24 km across, for classes 0 to 5
 
@@ -66,7 +67,7 @@ def _lines(geometry):
     return lines
 
 
-def read_tile(data):
+def read_tile(data, buildings=False):
     """[(class, [points in tile units from 0 to 1, ...])] for what the poster draws."""
     found = []
     for number, layer in _fields(data):
@@ -84,13 +85,13 @@ def read_tile(data):
                 values.append(next(((v.decode() if k == 1 else v) for k, v in _fields(value)), None))
             elif n == 5:
                 extent = value
-        if name not in ("transportation", "water", "waterway", "landcover"):
+        if name not in ("transportation", "water", "waterway", "landcover") and not (buildings and name == "building"):
             continue
         for feature in features:
             parts = dict(_fields(feature))
             tags = _numbers(parts.get(2, b""))
             about = {keys[k]: values[v] for k, v in zip(tags[::2], tags[1::2])}
-            kind = {"water": WATER, "waterway": WATERWAY, "landcover": PARK}.get(name, CLASSES.get(about.get("class")))
+            kind = {"water": WATER, "waterway": WATERWAY, "landcover": PARK, "building": BUILDING}.get(name, CLASSES.get(about.get("class")))
             if kind is None or about.get("brunnel") == "tunnel" or about.get("class") not in ONLY.get(kind, (about.get("class"),)):
                 continue
             lines = _lines(_numbers(parts[4]))
@@ -101,7 +102,9 @@ def read_tile(data):
 def read_streets(lat, lon, left, top, right, bottom, say=print):
     """Everything in a rectangle, measured in km from a centre: [(class, [points, ...])], with points in km east and south."""
     north, east = km_per_degree(lat)
-    count = 2 ** ZOOM
+    sides = left + right, top + bottom
+    zoom = ZOOM + 1 if min(sides) <= 2 * CLOSE else ZOOM
+    count = 2 ** zoom
     column = lambda lon: (lon + 180) / 360 * count
     row = lambda lat: (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * count
     columns = range(math.floor(column(lon - left / east)), math.floor(column(lon + right / east)) + 1)
@@ -109,15 +112,15 @@ def read_streets(lat, lon, left, top, right, bottom, say=print):
     folder = cache_dir() / "streets"
     folder.mkdir(parents=True, exist_ok=True)
     wanted = [(x, y) for y in rows for x in columns]
-    missing = [(x, y) for x, y in wanted if not (folder / f"{ZOOM}-{x % count}-{y}.pbf").exists()]
+    missing = [(x, y) for x, y in wanted if not (folder / f"{zoom}-{x % count}-{y}.pbf").exists()]
     if missing:
         say(f"Downloading streets, {len(missing)} small files ...")
         url = json.loads(fetch(SOURCE, say))["tiles"][0]
 
         def get(tile):
             x, y = tile
-            data = fetch(url.format(z=ZOOM, x=x % count, y=y), say)
-            path = folder / f"{ZOOM}-{x % count}-{y}.pbf"
+            data = fetch(url.format(z=zoom, x=x % count, y=y), say)
+            path = folder / f"{zoom}-{x % count}-{y}.pbf"
             partial = path.with_suffix(f".{os.getpid()}.part")
             partial.write_bytes(gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data)
             partial.replace(path)
@@ -126,7 +129,7 @@ def read_streets(lat, lon, left, top, right, bottom, say=print):
             list(pool.map(get, missing))
     drawing = []
     for x, y in wanted:
-        for kind, lines in read_tile((folder / f"{ZOOM}-{x % count}-{y}.pbf").read_bytes()):
+        for kind, lines in read_tile((folder / f"{zoom}-{x % count}-{y}.pbf").read_bytes(), zoom > ZOOM):
             placed = []
             for line in lines:
                 lats = np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * (line[:, 1] + y) / count))))
