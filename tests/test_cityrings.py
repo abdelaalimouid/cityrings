@@ -1,5 +1,5 @@
 """Offline tests: the tiles are small made-up ones, so nothing is downloaded."""
-import csv, re
+import csv
 from xml.etree import ElementTree
 
 import numpy as np

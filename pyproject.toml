@@ -30,10 +30,17 @@ Changelog = "https://github.com/abdelaalimouid/cityrings/blob/main/CHANGELOG.md"
 cityrings = "cityrings.cli:main"
 
 [dependency-groups]
-dev = ["pytest", "pytest-xdist"]
+dev = ["pytest", "pytest-xdist", "ruff"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["cityrings"]
 
 [tool.hatch.build.targets.sdist]
 include = ["cityrings", "tests", "README.md", "LICENSE"]
+
+[tool.ruff]
+line-length = 160
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "C4", "SIM"]
+ignore = ["B905", "C408", "E401", "E402", "E501", "E701", "E702", "E731", "SIM105", "SIM300", "UP031"]  # the style of this project

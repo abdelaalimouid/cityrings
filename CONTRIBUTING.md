@@ -31,6 +31,7 @@ git clone https://github.com/abdelaalimouid/cityrings
 cd cityrings
 uv run cityrings Fes
 uv run pytest            # needs no network
+uv run ruff check        # finds unused and risky code
 ```
 
 | File | What it does |
